@@ -1,5 +1,5 @@
 import { createClient } from '@/lib/supabase/server';
-import { NextResponse } from 'next/server';
+import { privateNoStoreJson } from '@/lib/http/private-response';
 import {
   canManageCaseClassification,
   resourceIdSchema,
@@ -22,11 +22,11 @@ export class CaseApiError extends Error {
 
 export function caseErrorResponse(error: unknown) {
   if (error instanceof CaseApiError) {
-    return NextResponse.json({ error: error.message }, { status: error.status });
+    return privateNoStoreJson({ error: error.message }, { status: error.status });
   }
 
-  console.error('Professional workflow request failed.', error);
-  return NextResponse.json(
+  console.error('Professional workflow request failed.');
+  return privateNoStoreJson(
     { error: 'The secure care workflow is unavailable right now. Please try again later.' },
     { status: 500 }
   );

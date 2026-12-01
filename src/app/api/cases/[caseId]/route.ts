@@ -1,4 +1,5 @@
-import { NextRequest, NextResponse } from 'next/server';
+import type { NextRequest } from 'next/server';
+import { privateNoStoreJson } from '@/lib/http/private-response';
 import {
   caseErrorResponse,
   getAccessibleCase,
@@ -39,7 +40,7 @@ export async function GET(_: NextRequest, context: RouteContext) {
     if (notesError) throw notesError;
     if (referralsError) throw referralsError;
 
-    return NextResponse.json({ case: caseRecord, notes: notes ?? [], referrals: referrals ?? [] });
+    return privateNoStoreJson({ case: caseRecord, notes: notes ?? [], referrals: referrals ?? [] });
   } catch (error) {
     return caseErrorResponse(error);
   }
@@ -49,14 +50,14 @@ export async function PATCH(request: Request, context: RouteContext) {
   try {
     const body = updateCaseSchema.safeParse(await request.json());
     if (!body.success) {
-      return NextResponse.json({ error: 'The requested case status is invalid.' }, { status: 400 });
+      return privateNoStoreJson({ error: 'The requested case status is invalid.' }, { status: 400 });
     }
 
     const { caseId } = await context.params;
     const identity = await getRequestIdentity();
     const current = await getAccessibleCase(identity, caseId);
     if (!canTransitionCase(current.status as CaseStatus, body.data.status)) {
-      return NextResponse.json(
+      return privateNoStoreJson(
         { error: 'This case cannot move to that status from its current state.' },
         { status: 409 }
       );
@@ -73,7 +74,7 @@ export async function PATCH(request: Request, context: RouteContext) {
       .single();
 
     if (error) throw error;
-    return NextResponse.json({ case: caseRecord });
+    return privateNoStoreJson({ case: caseRecord });
   } catch (error) {
     return caseErrorResponse(error);
   }

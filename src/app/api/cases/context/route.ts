@@ -1,4 +1,4 @@
-import { NextResponse } from 'next/server';
+import { privateNoStoreJson } from '@/lib/http/private-response';
 import { getRequestIdentity, caseErrorResponse } from '../case-service';
 
 const allowedRoles = new Set(['WELLBEING_PROFESSIONAL', 'SAFEGUARDING_OFFICER']);
@@ -22,7 +22,7 @@ export async function GET() {
       allowedRoles.has(membership.role)
     );
 
-    return NextResponse.json({ memberships: careMemberships });
+    return privateNoStoreJson({ memberships: careMemberships });
   } catch (error) {
     return caseErrorResponse(error);
   }

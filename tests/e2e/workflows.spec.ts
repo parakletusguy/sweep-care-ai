@@ -340,6 +340,7 @@ test("HR and another tenant cannot read individual records", async ({
     await signIn(page, role);
     const cases = await page.request.get(`/api/cases?tenantId=${tenant}`);
     expect(cases.status()).toBe(403);
+    expect(cases.headers()["cache-control"]).toContain("no-store");
     const response = await page.request.post("/api/check-in", {
       data: { campaignId: campaign, responses: { q1: 4, q2: 2 } },
     });
@@ -368,11 +369,15 @@ test("professional and safeguarding browser sessions preserve class boundaries",
     await signIn(page, role);
     const result = await page.request.get(`/api/cases?tenantId=${tenant}`);
     expect(result.status()).toBe(200);
+    expect(result.headers()["cache-control"]).toContain("no-store");
     const payload = await result.json();
     expect(payload.cases.map((item: { title: string }) => item.title)).toEqual([
       visible,
     ]);
     expect(JSON.stringify(payload)).not.toContain(hidden);
+    const detail = await page.request.get(`/api/cases/${payload.cases[0].id}`);
+    expect(detail.status()).toBe(200);
+    expect(detail.headers()["cache-control"]).toContain("no-store");
     await context.close();
   }
 });

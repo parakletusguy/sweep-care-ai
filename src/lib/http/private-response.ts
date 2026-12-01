@@ -1,6 +1,6 @@
 import { NextResponse } from "next/server";
 
-/** Keep responses containing check-in answers or scores out of browser/shared caches. */
+/** Keep sensitive JSON out of browser and shared caches. */
 export function privateNoStoreJson<T>(body: T, init?: ResponseInit) {
   const headers = new Headers(init?.headers);
   headers.set("Cache-Control", "private, no-store, max-age=0");

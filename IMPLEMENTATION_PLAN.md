@@ -30,6 +30,7 @@ The sequence is decision and service design first, then the anonymous assessment
 - `npm test`: 30 test files and 142 tests passed.
 - `npm run build`: passed; the new `/admin/support-directory` and `/support/directory` routes are included.
 - Check-in submission and draft API responses now set `Cache-Control: private, no-store, max-age=0` through `src/lib/http/private-response.ts`.
+- Confidential care API responses use the same private cache policy. Unexpected care failures return a generic message and log a fixed event without raw database error details.
 - Check-in and draft answer maps now enforce the publisher’s 50-question maximum and cap question IDs at 128 characters before database work.
 - Support-directory empty states and assistant refusal copy no longer imply that an unconfigured/staffed organization team is available; local support is described as an unverified option.
 - Guide-resource authenticated reads now use column grants that omit internal `approved_by`; the SQL integration script asserts that a participant cannot select that reviewer UUID.

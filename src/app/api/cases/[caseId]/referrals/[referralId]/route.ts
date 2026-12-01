@@ -1,4 +1,4 @@
-import { NextResponse } from 'next/server';
+import { privateNoStoreJson } from '@/lib/http/private-response';
 import { caseErrorResponse, getAccessibleCase, getRequestIdentity } from '../../../case-service';
 import {
   canTransitionReferral,
@@ -13,12 +13,12 @@ export async function PATCH(request: Request, context: RouteContext) {
   try {
     const body = updateReferralSchema.safeParse(await request.json());
     if (!body.success) {
-      return NextResponse.json({ error: 'The requested referral status is invalid.' }, { status: 400 });
+      return privateNoStoreJson({ error: 'The requested referral status is invalid.' }, { status: 400 });
     }
 
     const { caseId, referralId } = await context.params;
     if (!resourceIdSchema.safeParse(referralId).success) {
-      return NextResponse.json({ error: 'A valid referral identifier is required.' }, { status: 400 });
+      return privateNoStoreJson({ error: 'A valid referral identifier is required.' }, { status: 400 });
     }
     const identity = await getRequestIdentity();
     const caseRecord = await getAccessibleCase(identity, caseId);
@@ -32,10 +32,10 @@ export async function PATCH(request: Request, context: RouteContext) {
 
     if (currentError) throw currentError;
     if (!current) {
-      return NextResponse.json({ error: 'The referral was not found.' }, { status: 404 });
+      return privateNoStoreJson({ error: 'The referral was not found.' }, { status: 404 });
     }
     if (!canTransitionReferral(current.status as ReferralStatus, body.data.status)) {
-      return NextResponse.json(
+      return privateNoStoreJson(
         { error: 'This referral cannot move to that status from its current state.' },
         { status: 409 }
       );
@@ -52,7 +52,7 @@ export async function PATCH(request: Request, context: RouteContext) {
       .single();
 
     if (error) throw error;
-    return NextResponse.json({ referral });
+    return privateNoStoreJson({ referral });
   } catch (error) {
     return caseErrorResponse(error);
   }

@@ -1,4 +1,4 @@
-import { NextResponse } from 'next/server';
+import { privateNoStoreJson } from '@/lib/http/private-response';
 import { caseErrorResponse, getAccessibleCase, getRequestIdentity } from '../../case-service';
 import { createCaseNoteSchema } from '../../case-guards';
 
@@ -8,7 +8,7 @@ export async function POST(request: Request, context: RouteContext) {
   try {
     const body = createCaseNoteSchema.safeParse(await request.json());
     if (!body.success) {
-      return NextResponse.json({ error: 'A confidential note must contain valid text.' }, { status: 400 });
+      return privateNoStoreJson({ error: 'A confidential note must contain valid text.' }, { status: 400 });
     }
 
     const { caseId } = await context.params;
@@ -27,7 +27,7 @@ export async function POST(request: Request, context: RouteContext) {
       .single();
 
     if (error) throw error;
-    return NextResponse.json({ note }, { status: 201 });
+    return privateNoStoreJson({ note }, { status: 201 });
   } catch (error) {
     return caseErrorResponse(error);
   }

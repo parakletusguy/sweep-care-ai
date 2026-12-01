@@ -1,4 +1,5 @@
-import { NextRequest, NextResponse } from 'next/server';
+import type { NextRequest } from 'next/server';
+import { privateNoStoreJson } from '@/lib/http/private-response';
 import {
   caseErrorResponse,
   getRequestIdentity,
@@ -14,7 +15,7 @@ export async function GET(request: NextRequest) {
       tenantId: request.nextUrl.searchParams.get('tenantId'),
     });
     if (!query.success) {
-      return NextResponse.json({ error: 'A valid organization is required.' }, { status: 400 });
+      return privateNoStoreJson({ error: 'A valid organization is required.' }, { status: 400 });
     }
 
     const identity = await getRequestIdentity();
@@ -30,7 +31,7 @@ export async function GET(request: NextRequest) {
     if (error) throw error;
     await recordCaseRead(identity, (cases ?? []).map((caseRecord) => caseRecord.id));
 
-    return NextResponse.json({ cases: cases ?? [] });
+    return privateNoStoreJson({ cases: cases ?? [] });
   } catch (error) {
     return caseErrorResponse(error);
   }
@@ -40,7 +41,7 @@ export async function POST(request: Request) {
   try {
     const body = createCaseSchema.safeParse(await request.json());
     if (!body.success) {
-      return NextResponse.json({ error: 'Case details are incomplete or invalid.' }, { status: 400 });
+      return privateNoStoreJson({ error: 'Case details are incomplete or invalid.' }, { status: 400 });
     }
 
     const identity = await getRequestIdentity();
@@ -64,7 +65,7 @@ export async function POST(request: Request) {
       .single();
 
     if (error) throw error;
-    return NextResponse.json({ case: caseRecord }, { status: 201 });
+    return privateNoStoreJson({ case: caseRecord }, { status: 201 });
   } catch (error) {
     return caseErrorResponse(error);
   }

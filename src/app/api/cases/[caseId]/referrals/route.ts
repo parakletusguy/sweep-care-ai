@@ -1,4 +1,4 @@
-import { NextResponse } from 'next/server';
+import { privateNoStoreJson } from '@/lib/http/private-response';
 import { caseErrorResponse, getAccessibleCase, getRequestIdentity } from '../../case-service';
 import { createReferralSchema } from '../../case-guards';
 
@@ -8,7 +8,7 @@ export async function POST(request: Request, context: RouteContext) {
   try {
     const body = createReferralSchema.safeParse(await request.json());
     if (!body.success) {
-      return NextResponse.json({ error: 'Referral details are incomplete or invalid.' }, { status: 400 });
+      return privateNoStoreJson({ error: 'Referral details are incomplete or invalid.' }, { status: 400 });
     }
 
     const { caseId } = await context.params;
@@ -34,7 +34,7 @@ export async function POST(request: Request, context: RouteContext) {
       .single();
 
     if (error) throw error;
-    return NextResponse.json({ referral }, { status: 201 });
+    return privateNoStoreJson({ referral }, { status: 201 });
   } catch (error) {
     return caseErrorResponse(error);
   }
