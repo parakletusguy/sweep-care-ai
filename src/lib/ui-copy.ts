@@ -805,6 +805,18 @@ export const uiTranslations = {
     "Approuver et ajouter la ressource",
     "Aprobar y añadir recurso",
   ],
+  "Withdraw entries that need correction. Add a separately reviewed replacement when it is ready.": [
+    "Retirez les entrées qui nécessitent une correction. Ajoutez une nouvelle entrée après l’avoir examinée.",
+    "Retira las entradas que deban corregirse. Añade un reemplazo después de revisarlo.",
+  ],
+  "Withdrawn from the participant guide": [
+    "Retirée du guide des participants",
+    "Retirada de la guía de participantes",
+  ],
+  "Withdraw this guide entry": [
+    "Retirer cette entrée du guide",
+    "Retirar esta entrada de la guía",
+  ],
   "No organization resources are approved yet.": [
     "Aucune ressource de l’organisation n’est encore approuvée.",
     "Todavía no hay recursos aprobados de la organización.",

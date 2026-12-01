@@ -11,6 +11,7 @@ begin
   end loop;
   insert into public.sweep_tenants(id,slug,name,sector) values(v_tenant,'integration-'||v_tenant,'Integration test','corporate'),(v_other,'integration-'||v_other,'Isolation test','corporate');
   insert into public.sweep_memberships(tenant_id,user_id,role) values(v_tenant,v_admin,'ORG_ADMIN'),(v_tenant,v_participant,'PARTICIPANT'),(v_tenant,v_hr,'HR_MANAGER'),(v_tenant,v_pro,'WELLBEING_PROFESSIONAL'),(v_tenant,v_officer,'SAFEGUARDING_OFFICER'),(v_tenant,v_trainer,'TRAINER_FACILITATOR'),(v_other,v_outsider,'PARTICIPANT');
+  insert into public.sweep_memberships(tenant_id,user_id,role) values(v_other,v_hr,'ORG_ADMIN');
   insert into public.sweep_profiles(id,full_name,adult_confirmed) values(v_participant,'Integration participant',true);
   insert into public.sweep_cases(tenant_id,participant_id,title,description,opened_by_id,classification) values(v_tenant,v_participant,'Wellbeing test','Confidential record test',v_pro,'CLASS_D_SENSITIVE_WELLBEING'),(v_tenant,v_participant,'Safeguarding test','Restricted record test',v_officer,'CLASS_F_SAFEGUARDING');
 end $$;
@@ -46,6 +47,8 @@ begin
   if not exists(select 1 from public.sweep_knowledge_resources where id=current_setting('sweep_test.resource')::uuid and query_variants @> array['trouble sleeping'] and audience @> array['PARTICIPANT']) then raise exception 'FAIL: participant cannot read approved guide metadata';end if;
   begin execute 'select approved_by from public.sweep_knowledge_resources limit 1';exception when insufficient_privilege then v_column_denied:=true;end;
   if not v_column_denied then raise exception 'FAIL: participant can read internal guide reviewer identity';end if;
+  update public.sweep_knowledge_resources set is_active=false where id=current_setting('sweep_test.resource')::uuid;
+  if found then raise exception 'FAIL: participant withdrew guide entry';end if;
   if not exists(select 1 from public.sweep_support_directory where id=current_setting('sweep_test.support_listing')::uuid and is_active and review_due_on>=current_date) then raise exception 'FAIL: participant cannot read current verified directory listing';end if;
   begin perform public.sweep_submit_checkin(current_setting('sweep_test.campaign')::uuid,'{"q1":4,"q2":2}');exception when insufficient_privilege then v_refused:=true;end;
   if not v_refused then raise exception 'FAIL: submission without consent';end if;
@@ -69,14 +72,34 @@ begin
   if (select count(*) from public.sweep_assessment_submissions)<>1 then raise exception 'FAIL: own result invisible';end if;
 end $$;
 
+-- Having a reviewer role in a different tenant does not permit withdrawal.
+select set_config('request.jwt.claims',jsonb_build_object('sub',current_setting('sweep_test.hr'),'role','authenticated')::text,true);
+do $$begin
+  update public.sweep_knowledge_resources set is_active=false where id=current_setting('sweep_test.resource')::uuid;
+  if found then raise exception 'FAIL: another tenant reviewer withdrew guide entry';end if;
+end $$;
+
+select set_config('request.jwt.claims',jsonb_build_object('sub',current_setting('sweep_test.pro'),'role','authenticated')::text,true);
+do $$declare v_denied boolean:=false;begin
+  begin
+    update public.sweep_knowledge_resources set title='Unauthorized edit' where id=current_setting('sweep_test.resource')::uuid;
+  exception when insufficient_privilege then v_denied:=true;end;
+  if not v_denied then raise exception 'FAIL: reviewer can edit the original guide entry';end if;
+  update public.sweep_knowledge_resources set is_active=false where id=current_setting('sweep_test.resource')::uuid and is_active;
+  if not found then raise exception 'FAIL: reviewer could not withdraw guide entry';end if;
+  update public.sweep_knowledge_resources set is_active=true where id=current_setting('sweep_test.resource')::uuid;
+  if found then raise exception 'FAIL: reviewer restored withdrawn guide entry';end if;
+  if not exists(select 1 from public.sweep_knowledge_resources where id=current_setting('sweep_test.resource')::uuid and title='Reviewed sleep source' and not is_active) then raise exception 'FAIL: reviewer cannot see original withdrawn entry';end if;
+end $$;
+
 select set_config('request.jwt.claims',jsonb_build_object('sub',current_setting('sweep_test.admin'),'role','authenticated')::text,true);
 do $$begin
   update public.sweep_support_directory set is_active=false where id=current_setting('sweep_test.support_listing')::uuid;
   if exists(select 1 from public.sweep_support_directory where id=current_setting('sweep_test.support_listing')::uuid and is_active) then raise exception 'FAIL: reviewer could not withdraw a support listing';end if;
-  if not exists(select 1 from public.sweep_audit_events where resource_type='support_directory' and resource_id=current_setting('sweep_test.support_listing')) then raise exception 'FAIL: support listing audit missing';end if;
 end $$;
 select set_config('request.jwt.claims',jsonb_build_object('sub',current_setting('sweep_test.participant'),'role','authenticated')::text,true);
 do $$begin
+  if exists(select 1 from public.sweep_knowledge_resources where id=current_setting('sweep_test.resource')::uuid) then raise exception 'FAIL: withdrawn guide entry is visible to participant';end if;
   if exists(select 1 from public.sweep_support_directory where id=current_setting('sweep_test.support_listing')::uuid) then raise exception 'FAIL: withdrawn support listing is visible to participant';end if;
 end $$;
 
@@ -135,6 +158,8 @@ end $$;
 
 reset role;
 do $$declare v_blocked boolean:=false;begin
+  if (select count(*) from public.sweep_audit_events where tenant_id=current_setting('sweep_test.tenant')::uuid and actor_id=current_setting('sweep_test.pro')::uuid and action='GUIDE_RESOURCE_WITHDRAWN' and resource_type='knowledge_resource' and resource_id=current_setting('sweep_test.resource'))<>1 then raise exception 'FAIL: expected exactly one guide withdrawal audit event';end if;
+  if not exists(select 1 from public.sweep_audit_events where action='SUPPORT_DIRECTORY_WITHDRAWN' and resource_type='support_directory' and resource_id=current_setting('sweep_test.support_listing')) then raise exception 'FAIL: support listing withdrawal audit missing';end if;
   begin update public.sweep_assessment_submissions set responses='{}' where campaign_id=current_setting('sweep_test.campaign')::uuid;exception when sqlstate '55000' then v_blocked:=true;end;
   if not v_blocked then raise exception 'FAIL: submitted answers mutable';end if;
   if not exists(select 1 from public.sweep_audit_events where resource_type='assessment_submission' and tenant_id=current_setting('sweep_test.tenant')::uuid) then raise exception 'FAIL: submission audit missing';end if;

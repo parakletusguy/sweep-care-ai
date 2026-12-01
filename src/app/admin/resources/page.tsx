@@ -48,6 +48,7 @@ async function addResource(form: FormData) {
           );
         }),
       referralInstructions: z.string().trim().max(2000).optional(),
+      confirmed: z.literal("on"),
     })
     .safeParse(Object.fromEntries(form));
   if (!parsed.success) throw new Error("Resource metadata is incomplete or invalid.");
@@ -73,6 +74,29 @@ async function addResource(form: FormData) {
   if (error) throw new Error("Unable to save approved resource.");
   revalidatePath("/admin/resources");
 }
+
+async function withdrawResource(form: FormData) {
+  "use server";
+  const parsed = z
+    .object({ tenantId: z.string().uuid(), resourceId: z.string().uuid() })
+    .safeParse(Object.fromEntries(form));
+  if (!parsed.success) throw new Error("Invalid guide entry.");
+
+  const { tenantId, resourceId } = parsed.data;
+  const { supabase, membership } = await workspaceContext(tenantId);
+  requireRole(membership?.role, ["ORG_ADMIN", "WELLBEING_PROFESSIONAL"]);
+  const { data, error } = await supabase
+    .from("sweep_knowledge_resources")
+    .update({ is_active: false })
+    .eq("tenant_id", tenantId)
+    .eq("id", resourceId)
+    .eq("is_active", true)
+    .select("id")
+    .maybeSingle();
+  if (error || !data) throw new Error("Unable to withdraw guide entry.");
+  revalidatePath("/admin/resources");
+}
+
 export default async function ResourcePage({
   searchParams,
 }: {
@@ -93,9 +117,10 @@ export default async function ResourcePage({
   const { data, error } = await supabase
     .from("sweep_knowledge_resources")
     .select(
-      "id,title,url,excerpt,query_variants,audience,language_code,jurisdiction_code,approved_at,review_due_on,referral_instructions",
+      "id,title,url,excerpt,query_variants,audience,language_code,jurisdiction_code,approved_at,review_due_on,referral_instructions,is_active",
     )
-    .eq("tenant_id", membership.tenant_id);
+    .eq("tenant_id", membership.tenant_id)
+    .order("approved_at", { ascending: false });
   if (error) throw new Error("Unable to load approved resources.");
   const today = new Date().toISOString().slice(0, 10);
   return (
@@ -107,7 +132,7 @@ export default async function ResourcePage({
           </h2>
           <p className="muted">
             {t(
-              "Add an approved answer with its audience, language, jurisdiction and review deadline. Resources without complete, current review metadata are not shown to participants. Existing records remain unchanged; add a reviewed replacement instead of editing history.",
+              "Withdraw entries that need correction. Add a separately reviewed replacement when it is ready.",
             )}
           </p>
           <input type="hidden" name="tenantId" value={membership.tenant_id} />
@@ -218,7 +243,7 @@ export default async function ResourcePage({
             />
           </label>
           <label className="flex gap-3 text-sm leading-6">
-            <input type="checkbox" required className="mt-1" />
+            <input type="checkbox" name="confirmed" required className="mt-1" />
             {t(
               "I have reviewed this answer, audience, language, jurisdiction and review date, and approve this entry for participants.",
             )}
@@ -258,7 +283,11 @@ export default async function ResourcePage({
                   {r.referral_instructions}
                 </p>
               ) : null}
-              {r.audience?.includes("PARTICIPANT") &&
+              {!r.is_active ? (
+                <p className="mt-4 text-sm font-medium text-slate-700">
+                  {t("Withdrawn from the participant guide")}
+                </p>
+              ) : r.audience?.includes("PARTICIPANT") &&
               r.language_code &&
               r.jurisdiction_code &&
               r.review_due_on &&
@@ -271,6 +300,15 @@ export default async function ResourcePage({
                   {t("Not shown to participants until complete current review metadata is added.")}
                 </p>
               )}
+              {r.is_active ? (
+                <form action={withdrawResource} className="mt-3">
+                  <input type="hidden" name="tenantId" value={membership.tenant_id} />
+                  <input type="hidden" name="resourceId" value={r.id} />
+                  <button className="min-h-11 rounded px-2 text-sm font-medium text-teal-800 underline focus-visible:outline focus-visible:outline-2">
+                    {t("Withdraw this guide entry")}
+                  </button>
+                </form>
+              ) : null}
             </article>
           ))}
           {!data?.length ? (

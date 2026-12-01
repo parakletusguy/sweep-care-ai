@@ -291,6 +291,46 @@ test("assistant follows sources, remembers a topic and refuses unsafe requests",
   ).toHaveCount(0);
 });
 
+test("a reviewer can publish and withdraw a guide entry", async ({ browser }) => {
+  const reviewerContext = await browser.newContext();
+  const participantContext = await browser.newContext();
+  try {
+    const reviewer = await reviewerContext.newPage();
+    const participant = await participantContext.newPage();
+    await signIn(reviewer, "WELLBEING_PROFESSIONAL");
+    await signIn(participant, "PARTICIPANT");
+    await reviewer.goto(`/admin/resources?tenant=${tenant}`);
+
+    const title = "Test planning resource";
+    await reviewer.getByLabel("Title", { exact: true }).fill(title);
+    await reviewer.getByLabel("Original source URL").fill("https://example.invalid/test-planning");
+    await reviewer.getByLabel("Approved excerpt").fill("Synthetic reviewed excerpt for the withdrawal journey.");
+    await reviewer.getByLabel("Topic tags").fill("planning");
+    await reviewer.getByLabel("Source language code").fill("en");
+    await reviewer.getByLabel("Jurisdiction code").fill("GLOBAL");
+    await reviewer.getByLabel("Review due date").fill("2099-12-31");
+    await reviewer.getByLabel("I have reviewed this answer", { exact: false }).check();
+    await reviewer.getByRole("button", { name: "Approve and add resource" }).click();
+
+    const entry = reviewer.getByRole("article").filter({ hasText: title });
+    await expect(entry.getByText("Resource is ready for the participant guide")).toBeVisible();
+    const search = () => participant.request.post("/api/assistant", {
+      data: { tenantId: tenant, message: "planning" },
+    });
+    const before = await search();
+    expect(before.ok()).toBe(true);
+    expect(await before.json()).toMatchObject({ mode: "RETRIEVED", resources: [{ title }] });
+
+    await entry.getByRole("button", { name: "Withdraw this guide entry" }).click();
+    await expect(entry.getByText("Withdrawn from the participant guide")).toBeVisible();
+    const after = await search();
+    expect(after.ok()).toBe(true);
+    expect(await after.json()).toMatchObject({ mode: "REFUSED", resources: [] });
+  } finally {
+    await Promise.all([reviewerContext.close(), participantContext.close()]);
+  }
+});
+
 test("HR and another tenant cannot read individual records", async ({
   browser,
 }) => {
