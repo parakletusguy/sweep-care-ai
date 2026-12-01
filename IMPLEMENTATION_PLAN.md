@@ -16,16 +16,17 @@ The sequence is decision and service design first, then the anonymous assessment
 
 | Phase | Status | Evidence / next gate |
 | --- | --- | --- |
-| 0 — Decisions and service design | Shared anonymous link, directory-only support, faculty and department reporting, separate academic and non-academic reporting, WHO-5 for review and VC publication approval. | [Decision register](./docs/RSU_PILOT_PHASE0.md#decision-register) records the choices and [recommendations](./docs/RSU_PILOT_PHASE0.md#recommendations-for-approval) awaiting confirmation. |
+| 0 — Decisions and service design | User approved the build settings for the shared anonymous link, directory-only support, subgroup reporting, 15-submission minimum, English WHO-5 review, collection and retention. | [Approved build settings](./docs/RSU_PILOT_PHASE0.md#approved-build-settings), [RSU website faculty and department list](./docs/RSU_FACULTY_DEPARTMENT_LIST.md). Institutional structure, instrument use, notice and release sign-offs remain pending. |
 | 1 — Anonymous campaign and assessment | Shared-link intake, attempt retry and session feedback contract drafted. | [Implementation contract](./docs/RSU_PILOT_PHASE0.md#shared-link-survey-implementation-contract). Review telemetry, storage and instrument before enabling collection. |
 | 2 — Support workflow and Wellbeing Guide | Signed-in guide and directory foundations are in place. The pilot starts with verified information and direct service contact. | [Guide withdrawal migration](./supabase/migrations/20261201135704_guide_resource_withdrawal.sql), [support directory migration](./supabase/migrations/20261201131500_support_directory_governance.sql). Public listing approval and RSU content remain pending. |
-| 3 — Protected reporting and action planning | Subgroup reporting selected. Release contract drafted. | [Release contract](./docs/RSU_PILOT_PHASE0.md#subgroup-reporting-release-contract). Requires approved minimum bases, permitted dimensions and release approval. |
+| 3 — Protected reporting and action planning | The count candidate checks minimum bases across faculty, department and staff-category views. | [Release contract](./docs/RSU_PILOT_PHASE0.md#subgroup-reporting-release-contract). Report data, reviewer workflow and disclosure approval remain required. |
 | 4 — RSU pilot readiness and release | Draft rehearsal and release runbook. | [RSU pilot release runbook](./docs/RSU_PILOT_READINESS.md). Institutional approval, implementation and rehearsal remain pending. |
 | 5 — Multi-sector expansion | Not started. | Requires sector-specific policy and content review. |
 | 6 — National survey and publication | Not started. | Requires an approved statistical protocol and fieldwork controls. |
 
 ### Verification evidence recorded so far
 
+- The RSU count candidate checks each metric's valid submissions against the configured minimum. Synthetic tests cover faculty fallback, the residual of unclassified submissions and intersections between department and staff-category views. The candidate still requires disclosure review before any report release.
 - `node_modules\\.bin\\tsc.cmd --noEmit`: passed after the Next.js build generated route types.
 - `npm test`: 30 test files and 142 tests passed.
 - `npm run build`: passed; the new `/admin/support-directory` and `/support/directory` routes are included.
