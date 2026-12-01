@@ -42,6 +42,18 @@ Use synthetic users and responses in an isolated environment. Record the candida
 5. Close collection at the approved time. Verify closure from a participant session and the write API. Verify retained data and deletion jobs against the approved schedule.
 6. Route the disclosure-reviewed report to the designated approver. Record release and export evidence, transfer approved findings to action owners and confirm the follow-up review date.
 
+## Guide and directory database rollout
+
+The live SWEEP database preflight on 1 December 2026 found migration `20261019203911` as the most recent applied version, zero guide entries, and no service directory table. The dry run listed exactly these pending migrations.
+
+| Migration | Effect |
+| --- | --- |
+| [`20261201121954`](../supabase/migrations/20261201121954_guide_content_governance.sql) | Requires review metadata for new guide entries and restricts reviewer identity reads. |
+| [`20261201131500`](../supabase/migrations/20261201131500_support_directory_governance.sql) | Creates the tenant protected service directory and adds verification and withdrawal auditing. |
+| [`20261201135704`](../supabase/migrations/20261201135704_guide_resource_withdrawal.sql) | Adds guide withdrawal, limits member reads to current eligible entries and records withdrawal events. |
+
+Before applying the migrations, match the linked project to the intended application, confirm the pending list again and check whether guide entries have been added since the preflight. Coordinate the schema change and matching app release in the same window. The older guide form submits no review metadata, so its create action will fail once the database requires those fields. Apply the migrations before routing users to the new guide and directory pages, then verify migration history and the matching app routes. Rehearse writing and withdrawing entries on the isolated stack. Any live entry requires reviewed source content and an authorized reviewer.
+
 ## Monitoring and pause procedure
 
 | Signal to rehearse | Who responds | What to check |
