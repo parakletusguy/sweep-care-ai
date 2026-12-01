@@ -1,0 +1,56 @@
+# RSU adult staff pilot release runbook
+
+This draft covers the proposed Rivers State University adult staff pilot. Use the [Phase 0 decision register](./RSU_PILOT_PHASE0.md#decision-register) for approval status and the [implementation plan](../IMPLEMENTATION_PLAN.md) for delivery status. The pilot is awaiting institutional decisions, implementation and rehearsal.
+
+## Release record
+
+For a release candidate, record the candidate commit and migration range, target environment, campaign and instrument versions, privacy notice version, support directory review date, reporting policy version, collection window and retention schedule. Use the approved time zone when recording dates and staffed hours. Link approvals and restricted evidence from their authorized locations. Keep participant data, contact rosters and credentials out of this repository.
+
+| Who reviews | What they sign off on | Evidence to attach |
+| --- | --- | --- |
+| Institutional sponsor and delegated release operator | Eligible adult staff, collection dates, distribution method, launch authority and publication sequence | Approved campaign configuration, participant preview, named operator and approved distribution instructions. Covers D-02, D-10 and D-12. |
+| Privacy and security owners | Anonymity promise, consent notice, session feedback, identity handoff, retention and permitted text fields | Decision records for D-01, D-04, D-05, D-07, D-10 and D-11. Attach the data flow, tested permissions and hosting telemetry review. |
+| Instrument and methods reviewers | Exact measure and language, scoring, incomplete responses, retry and duplicate assumptions, reporting bases and coverage | Approved instrument and scoring version, comparison rules, disclosure evidence and denominator source or recorded unavailability. Covers D-03, D-06, D-07 and D-08. |
+| Support and safeguarding leads | Voluntary handoff, verified directory, primary and backup coverage, response hours and incident response | Approved handoff notice, service review, responder rota and successful rehearsal of ordinary, urgent and after-hours paths. Covers D-05 and D-09. |
+| Engineering and operations | Candidate build, migrations, operational signals, pause and recovery | Isolated test results for the candidate, rollout and recovery rehearsal, named operational owner and verified access to the controls. |
+
+For each sign-off, capture the approver, role, date, decision IDs and version or evidence link. If a candidate changes an approved item, record which owners need to review the changed evidence before publication.
+
+## Isolated rehearsal
+
+Use synthetic users and responses in an isolated environment. Record the candidate commit, who ran each check, the outcome and the evidence link. Keep any screenshots or logs free of credentials and actual participant information.
+
+| Exercise | What the operator verifies |
+| --- | --- |
+| Draft, revise, approve and distribute | A delegate prepares the candidate and reviews a participant preview. The approved sponsor role controls publication. Shared links or codes resolve only to the approved campaign and show the correct privacy notice before collection. |
+| Decline, skip, submit and retry | Declining ends collection. The instrument handles optional, inapplicable and missing responses using the approved rules. Retrying an uncertain submission produces the approved result for the same attempt. Feedback is available only as allowed by the session policy. |
+| Close or pause collection | With an already open participant tab, exercise a pause or closure and retry a write. The server denies further writes and shows the approved closed or unavailable state. Check that previously accepted records remain available only to the approved paths. |
+| Verify the anonymity boundary | Check database permission paths, browser storage and cookies, referrers, request and provider logs, retries, reports and support records with synthetic markers. Compare observable linkability and retention with the approved participant notice. |
+| Use the support handoff | A participant reads the separate notice before supplying contact information. The participant’s explicit choice produces the expected support case and receipt. A survey submission alone produces no case. Exercise primary, backup, after-hours and failed-notification paths. |
+| Verify guide and directory content | Confirm the approved entries, source links and review dates. Exercise missing, expired and withdrawn entries. A new guide search omits withdrawn entries and preserves source citations for eligible results. |
+| Review and export a report | Reproduce the report from its approved data version. Verify bases, missingness and permitted filters, complementary suppression, repeated-query behavior and the actual exported artifact. Confirm the approval flow before sharing it. |
+| Plan an action and follow-up | Start from an approved finding and track owner, resources, approval, milestones and review date. Check that the follow-up method preserves the approved basis for comparison and uses the agreed interpretation language. |
+| Complete on mobile and with assistive technology | Exercise keyboard navigation and visible focus, screen reader labels and status announcements, contrast, touch targets, zoom and a connection interruption. Include the notice, question flow, retry, feedback, support and closed states. |
+| Recover after a failed release | Rehearse pausing the affected paths, preserving authorized evidence and restoring an approved build/configuration. Check database compatibility before reverting an application build and verify the participant and operator states after recovery. |
+
+## Launch and closeout
+
+1. Identify the release candidate and complete the release record. Verify that the candidate passed the isolated database and browser workflow and that the remaining manual checks passed.
+2. Confirm support coverage for the collection window and verify the participant-facing contact details against the reviewed directory. Review the approved distribution message and verify a sample link or code.
+3. Obtain the sponsor publication approval for that candidate, then open distribution through the approved channel. Save the campaign version and opening time with the release record.
+4. During collection, review the agreed operational signals. Escalate through the named institutional and operations contacts if the approved operating conditions are no longer met.
+5. Close collection at the approved time. Verify closure from a participant session and the write API. Verify retained data and deletion jobs against the approved schedule.
+6. Route the disclosure-reviewed report to the designated approver. Record release and export evidence, transfer approved findings to action owners and confirm the follow-up review date.
+
+## Monitoring and pause procedure
+
+| Signal to rehearse | Who responds | What to check |
+| --- | --- | --- |
+| Submission failures or unexpected writes after closure | Release operator and engineering | Inspect aggregate error counts and campaign state. Confirm affected writes can be stopped at the server and retry behavior matches the approved notice. |
+| Unassigned/overdue support requests or failed notices | Support lead and backup | Check the restricted queue, coverage and delivery status. Verify the approved backup route and after-hours message. |
+| Unavailable or inaccurate service information | Directory reviewer and support lead | Withdraw the inaccurate listing, confirm the current participant directory and verify any replacement before publication. |
+| Unexpected data access or disclosure | Privacy/security owner and release operator | Restrict the affected access or report path, preserve evidence in the approved restricted location and follow the institutional incident procedure. |
+
+Agree the monitor cadence, signal thresholds, notification recipients and backup coverage before opening collection. Keep participant-level events in the appropriate restricted workflow and use aggregate operational signals for general monitoring.
+
+For a pause, the designated operator records the time, affected scope, reason and owner, then verifies the paused state from the relevant participant or reporting path. The support lead confirms the current support message if coverage changed. Resume only after the responsible owner verifies the recovery checks and the designated release approver records authorization.

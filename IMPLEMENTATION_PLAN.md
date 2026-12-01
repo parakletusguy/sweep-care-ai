@@ -20,7 +20,7 @@ The sequence is decision and service design first, then the anonymous assessment
 | 1 — Anonymous campaign and assessment | Not started. | Starts after the anonymity and campaign decisions in Phase 0 are recorded. |
 | 2 — Support workflow and Wellbeing Guide | Reviewer approval and withdrawal for guide entries, retrieval filtering, and a verified service directory for signed-in organization members. RSU content and staffed responders remain pending. | [Guide withdrawal migration](./supabase/migrations/20261201135704_guide_resource_withdrawal.sql), [support directory migration](./supabase/migrations/20261201131500_support_directory_governance.sql). See verification evidence below. |
 | 3 — Protected reporting and action planning | Not started. | Requires approved minimum reporting base and permitted dimensions. |
-| 4 — RSU pilot readiness and release | Not started. | Requires signed institutional release readiness. |
+| 4 — RSU pilot readiness and release | Draft rehearsal and release runbook. | [RSU pilot release runbook](./docs/RSU_PILOT_READINESS.md). Institutional approval, implementation and rehearsal remain pending. |
 | 5 — Multi-sector expansion | Not started. | Requires sector-specific policy and content review. |
 | 6 — National survey and publication | Not started. | Requires an approved statistical protocol and fieldwork controls. |
 
@@ -34,10 +34,9 @@ The sequence is decision and service design first, then the anonymous assessment
 - Support-directory empty states and assistant refusal copy no longer imply that an unconfigured/staffed organization team is available; local support is described as an unverified option.
 - Guide-resource authenticated reads now use column grants that omit internal `approved_by`; the SQL integration script asserts that a participant cannot select that reviewer UUID.
 - Guide reviewers can withdraw an entry from participant retrieval before its review date. Tenant and role policies preserve the original for reviewers and record the withdrawal in the private audit log. The isolated suites cover reviewer authorization, the unchanged source record, audit evidence and participant retrieval before and after withdrawal.
-- Browser workflow assertions for the draft, submission and duplicate responses’ cache policy were added. `npm run test:e2e` was attempted but stopped at `supabase status`: neither Docker nor Podman is installed, so no SQL or browser test started.
+- GitHub replayed the migrations and passed the transactional database checks and all 10 browser journeys for `ae9651e`. This includes the guide withdrawal journey and draft and submission cache checks. The [isolated workflow](https://github.com/parakletusguy/sweep-care-ai/actions/runs/46662621254) uses synthetic records in a disposable Supabase stack.
 - `git diff --check`: no whitespace errors; Git reports only line-ending normalization notices.
 - A repository-grounded threat model was added at [SWEEP Care AI-threat-model.md](./SWEEP%20Care%20AI-threat-model.md). It is conditional on documented deployment assumptions; live provider configuration/logging and the unanswered deployment-scope question remain unverified.
-- Supabase migration replay and `supabase/tests/completion_workflows.sql`: not run. Docker is not installed in this environment, so RLS, trigger, and integration behavior remain unverified against PostgreSQL.
 - No database migration was applied remotely, no service records were seeded, and no deployment or campaign was published.
 
 Phase 2 implementation files include the [support-directory reviewer screen](./src/app/admin/support-directory/page.tsx), [member directory](./src/app/support/directory/page.tsx), and [current-listing filter](./src/domain/support/directory.ts). The directory supports authenticated organization members only; using it from an anonymous pilot flow remains behind D-01/D-05 and the support-operation gate D-09.
