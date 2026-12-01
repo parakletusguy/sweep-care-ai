@@ -8,6 +8,14 @@ export const uiTranslations = {
     "Revisar el directorio de apoyo de la organización",
   ],
   "Support directory": ["Annuaire de soutien", "Directorio de apoyo"],
+  "Choose an organization to view its support directory.": [
+    "Choisissez une organisation pour consulter son annuaire de soutien.",
+    "Elija una organización para consultar su directorio de apoyo.",
+  ],
+  "View this organization’s support directory": [
+    "Consulter l’annuaire de soutien de cette organisation",
+    "Consultar el directorio de apoyo de esta organización",
+  ],
   "Support directory review": [
     "Révision de l’annuaire de soutien",
     "Revisión del directorio de apoyo",

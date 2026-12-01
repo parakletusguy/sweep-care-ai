@@ -51,6 +51,7 @@ test.beforeAll(async () => {
     "WELLBEING_PROFESSIONAL",
     "SAFEGUARDING_OFFICER",
     "OUTSIDER",
+    "DUAL_PARTICIPANT",
   ]) {
     const email = `${role.toLowerCase()}-${run}@example.invalid`;
     const { data, error } = await admin.auth.admin.createUser({
@@ -71,7 +72,7 @@ test.beforeAll(async () => {
       [
         role === "OUTSIDER" ? otherTenant : tenant,
         account.id,
-        role === "OUTSIDER" ? "PARTICIPANT" : role,
+        role === "OUTSIDER" || role === "DUAL_PARTICIPANT" ? "PARTICIPANT" : role,
       ],
     );
     await database.query(
@@ -79,6 +80,10 @@ test.beforeAll(async () => {
       [account.id, `Test ${role}`],
     );
   }
+  await database.query(
+    "insert into public.sweep_memberships(tenant_id,user_id,role) values($1,$2,'PARTICIPANT')",
+    [otherTenant, accounts.DUAL_PARTICIPANT.id],
+  );
   // A real staff-authored, custom non-diagnostic instrument, never a clinical seed.
   await database.query("begin");
   try {
@@ -183,6 +188,9 @@ test("participant consent, autosave, immutable submission and withdrawal", async
   await expect(
     page.getByRole("heading", { name: "Before your check-in" }),
   ).toBeVisible();
+  await expect(page.getByRole("link", { name: "Support directory" })).toHaveAttribute(
+    "href", `/support/directory?tenant=${tenant}`,
+  );
   await page.goto("/dashboard");
   await page.getByRole("button", { name: "Grant assessment consent" }).click();
   await expect(
@@ -331,6 +339,67 @@ test("a reviewer can publish and withdraw a guide entry", async ({ browser }) =>
   }
 });
 
+test("verified support stays with the selected organization and can be withdrawn", async ({ browser }) => {
+  const reviewerContext = await browser.newContext();
+  const participantContext = await browser.newContext();
+  const outsiderContext = await browser.newContext();
+  try {
+    const reviewer = await reviewerContext.newPage();
+    const participant = await participantContext.newPage();
+    const outsider = await outsiderContext.newPage();
+    await signIn(reviewer, "WELLBEING_PROFESSIONAL");
+    await signIn(participant, "DUAL_PARTICIPANT");
+    await signIn(outsider, "OUTSIDER");
+    await reviewer.goto(`/admin/support-directory?tenant=${tenant}`);
+
+    const service = "Synthetic verified support service";
+    for (const [name, value] of [
+      ["Service name", service],
+      ["Coverage", "Synthetic organization members"],
+      ["Eligibility", "Synthetic adult participants"],
+      ["Operating hours and response expectations", "Synthetic hours"],
+      ["How to contact this service", "Use the synthetic contact page"],
+      ["Contact page (optional)", "https://example.invalid/support"],
+      ["Languages (comma separated)", "en"],
+      ["Accessibility information", "Synthetic accessibility details"],
+      ["Cost information; state unknown when unverified", "Unknown"],
+      ["Jurisdiction code", "NG"],
+      ["Verification source URL", "https://example.invalid/source"],
+      ["Last verified on", new Date(Date.now() - 86_400_000).toISOString().slice(0, 10)],
+      ["Review due on", "2099-12-31"],
+    ]) {
+      await reviewer.getByLabel(name, { exact: true }).fill(value);
+    }
+    await reviewer.getByLabel("I verified the service", { exact: false }).check();
+    await reviewer.getByRole("button", { name: "Save verified listing" }).click();
+    const listing = reviewer.getByRole("article").filter({ hasText: service });
+    await expect(listing.getByText("Current review")).toBeVisible();
+
+    await participant.goto("/support/directory");
+    await expect(participant.getByText("Choose an organization to view its support directory.")).toBeVisible();
+    await expect(participant.getByRole("heading", { name: service })).toHaveCount(0);
+    await participant.getByRole("link", { name: "Browser test organization", exact: true }).click();
+    await expect(participant.getByRole("heading", { name: service })).toBeVisible();
+
+    await participant.goto("/assistant");
+    await participant.getByRole("combobox", { name: "Organization" }).selectOption(otherTenant);
+    await participant.getByRole("link", { name: "View this organization’s support directory" }).click();
+    await expect(participant.getByRole("heading", { name: "Other browser organization" })).toBeVisible();
+    await expect(participant.getByRole("heading", { name: service })).toHaveCount(0);
+    await outsider.goto(`/support/directory?tenant=${tenant}`);
+    await expect(outsider.getByText("An organization membership is required", { exact: false })).toBeVisible();
+    await expect(outsider.getByRole("heading", { name: service })).toHaveCount(0);
+
+    await listing.getByRole("button", { name: "Withdraw listing" }).click();
+    await expect(listing.getByText("Expired or withdrawn")).toBeVisible();
+    await participant.goto(`/support/directory?tenant=${tenant}`);
+    await expect(participant.getByText("No current verified listings", { exact: false })).toBeVisible();
+    await expect(participant.getByRole("heading", { name: service })).toHaveCount(0);
+  } finally {
+    await Promise.all([reviewerContext.close(), participantContext.close(), outsiderContext.close()]);
+  }
+});
+
 test("HR and another tenant cannot read individual records", async ({
   browser,
 }) => {
@@ -441,6 +510,7 @@ test("signed-out protected routes and APIs fail closed", async ({ page }) => {
     "/dashboard",
     "/admin",
     "/assistant",
+    "/support/directory",
     "/trainer",
     "/reports",
   ]) {

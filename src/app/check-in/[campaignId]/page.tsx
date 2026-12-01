@@ -76,7 +76,7 @@ export default async function CheckInPage({
   if (submission) redirect("/dashboard");
   if (!profile?.adult_confirmed || !consent?.granted)
     return (
-      <WorkspaceShell title={t("Before your check-in")}>
+      <WorkspaceShell title={t("Before your check-in")} supportTenant={campaign.tenant_id}>
         <div className="panel">
           <p>
             {t(
@@ -98,7 +98,7 @@ export default async function CheckInPage({
     !version?.published_at
   )
     return (
-      <WorkspaceShell title={t("Check-in unavailable")}>
+      <WorkspaceShell title={t("Check-in unavailable")} supportTenant={campaign.tenant_id}>
         <p className="panel">
           {t(
             "This check-in is not currently open in the supported identified campaign mode.",
@@ -107,7 +107,7 @@ export default async function CheckInPage({
       </WorkspaceShell>
     );
   return (
-    <WorkspaceShell title={campaign.title}>
+    <WorkspaceShell title={campaign.title} supportTenant={campaign.tenant_id}>
       <CheckInForm
         campaignId={campaign.id}
         questions={version.definition.questions}

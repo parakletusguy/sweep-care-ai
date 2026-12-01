@@ -1,4 +1,5 @@
 "use client";
+import Link from "next/link";
 import { useRef, useState } from "react";
 import type { ResourceReply } from "@/domain/ai-assistant/resource-navigation";
 import { useUiText } from "@/components/locale-context";
@@ -92,13 +93,21 @@ export function ResourceAssistant({
             ))}
           </select>
         </label>
-        <button
-          type="button"
-          className="min-h-11 rounded-lg border px-4"
-          onClick={reset}
-        >
-          {t("New conversation")}
-        </button>
+        <div className="flex flex-wrap items-center gap-3">
+          <Link
+            href={`/support/directory?tenant=${tenant}`}
+            className="inline-flex min-h-11 items-center rounded px-2 text-sm text-teal-800 underline underline-offset-4 focus-visible:outline focus-visible:outline-2"
+          >
+            {t("View this organization’s support directory")}
+          </Link>
+          <button
+            type="button"
+            className="min-h-11 rounded-lg border px-4"
+            onClick={reset}
+          >
+            {t("New conversation")}
+          </button>
+        </div>
       </div>
       <section
         aria-label={t("Conversation")}
