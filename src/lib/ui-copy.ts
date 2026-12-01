@@ -3,6 +3,50 @@ import type { Locale } from "./locale";
 /** Reviewed interface copy only. Assessment questions and source excerpts are
  * intentionally excluded: translating them does not validate an instrument. */
 export const uiTranslations = {
+  "RSU staff pilot draft": ["Brouillon du pilote pour le personnel de RSU", "Borrador del piloto para el personal de RSU"],
+  "An organization administrator role is required to edit pilot drafts.": [
+    "Le rôle d’administrateur de l’organisation est requis pour modifier les brouillons du pilote.",
+    "Se requiere el rol de administrador de la organización para editar los borradores del piloto.",
+  ],
+  "Pilot draft storage is unavailable.": [
+    "Le stockage des brouillons du pilote est indisponible.",
+    "El almacenamiento de borradores del piloto no está disponible.",
+  ],
+  "Campaign details": ["Détails de la campagne", "Detalles de la campaña"],
+  "Pilot draft saved.": ["Brouillon du pilote enregistré.", "Borrador del piloto guardado."],
+  "The draft changed before you saved. Review the latest version and try again.": [
+    "Le brouillon a changé avant votre enregistrement. Consultez la dernière version et réessayez.",
+    "El borrador cambió antes de que lo guardaras. Revisa la última versión e inténtalo de nuevo.",
+  ],
+  "The draft could not be saved. Please try again.": [
+    "Le brouillon n’a pas pu être enregistré. Réessayez.",
+    "No se pudo guardar el borrador. Inténtalo de nuevo.",
+  ],
+  "Campaign description (optional)": ["Description de la campagne (facultative)", "Descripción de la campaña (opcional)"],
+  "Proposed opening date (optional)": ["Date d’ouverture proposée (facultative)", "Fecha de apertura propuesta (opcional)"],
+  "The proposed window lasts 14 calendar days in West Africa Time. It ends at the start of the closing date.": [
+    "La période proposée dure 14 jours calendaires, heure d’Afrique de l’Ouest. Elle se termine au début de la date de clôture.",
+    "El periodo propuesto dura 14 días naturales, en horario de África Occidental. Termina al comienzo de la fecha de cierre.",
+  ],
+  "Proposed closing date": ["Date de clôture proposée", "Fecha de cierre propuesta"],
+  "Save pilot draft": ["Enregistrer le brouillon du pilote", "Guardar borrador del piloto"],
+  "Before publication": ["Avant la publication", "Antes de la publicación"],
+  "This draft is for planning. The Vice-Chancellor approves publication after the required reviews.": [
+    "Ce brouillon sert à la planification. Le vice-chancelier approuve la publication après les examens requis.",
+    "Este borrador sirve para planificar. El vicerrector aprueba la publicación tras las revisiones requeridas.",
+  ],
+  "Confirm the participants, faculty and department structure, and collection dates.": [
+    "Confirmez les participants, la structure des facultés et des départements, et les dates de collecte.",
+    "Confirma los participantes, la estructura de facultades y departamentos y las fechas de recopilación.",
+  ],
+  "Approve the privacy notice, instrument and verified support listings.": [
+    "Approuvez l’avis de confidentialité, l’instrument et les services de soutien vérifiés.",
+    "Aprueba el aviso de privacidad, el instrumento y los servicios de apoyo verificados.",
+  ],
+  "Review retention and subgroup reporting protections.": [
+    "Examinez la conservation des données et les protections des rapports par sous-groupe.",
+    "Revisa la retención de datos y las protecciones de los informes por subgrupos.",
+  ],
   "Review the organization support directory": [
     "Examiner l’annuaire de soutien de l’organisation",
     "Revisar el directorio de apoyo de la organización",

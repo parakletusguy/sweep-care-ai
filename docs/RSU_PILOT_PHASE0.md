@@ -77,6 +77,8 @@ The user approved these recommendations on 1 December 2026 for implementation. T
 
 ### Administrator and sponsor journey
 
+The organization administrator's draft screen is available at `/admin/rsu-pilot` with the draft migration applied. It saves the title, description and optional opening date. The closing date is 14 calendar days later in West Africa Time. Each save advances the revision, and competing edits get a conflict message. This step prepares configuration only. The VC's review and publication operations come later.
+
 1. Choose the adult staff pilot template and configure eligible population description, dates, languages, instrument version, support directory, privacy mode and reporting policy.
 2. Prepare the campaign as a delegate; preview the participant notice, questions, private feedback, group report fields and QR/share screen.
 3. Complete system readiness checks for the instrument, directory verification, privacy model, reporting policy, retention and owner assignments.

@@ -1,5 +1,5 @@
 -- Read/write integration tests with disposable records, always rolled back.
--- Run: supabase db query --linked --file supabase/tests/completion_workflows.sql
+-- Run in the isolated test stack through scripts/run-browser-tests.mjs.
 begin;
 do $$
 declare v_tenant uuid:=gen_random_uuid();v_other uuid:=gen_random_uuid();v_admin uuid:=gen_random_uuid();v_participant uuid:=gen_random_uuid();v_hr uuid:=gen_random_uuid();v_pro uuid:=gen_random_uuid();v_officer uuid:=gen_random_uuid();v_trainer uuid:=gen_random_uuid();v_outsider uuid:=gen_random_uuid();v_id uuid;
@@ -41,9 +41,35 @@ begin
   if not v_refused then raise exception 'FAIL: last administrator demoted';end if;
 end $$;
 
+do $$
+declare
+  v_tenant uuid := current_setting('sweep_test.tenant')::uuid;
+  v_closes date;
+  v_revision integer;
+begin
+  insert into public.sweep_rsu_pilot_drafts(tenant_id, title, opens_on)
+    values(v_tenant, 'Synthetic RSU pilot', date '2028-02-23')
+    returning closes_on, revision into v_closes, v_revision;
+  if v_closes is distinct from date '2028-03-08' or v_revision is distinct from 1 then
+    raise exception 'FAIL: pilot draft closing date or first revision is wrong';
+  end if;
+  update public.sweep_rsu_pilot_drafts set description = 'Revised pilot description'
+    where tenant_id = v_tenant and revision = 1 returning revision into v_revision;
+  if v_revision is distinct from 2 then raise exception 'FAIL: pilot revision did not advance'; end if;
+  update public.sweep_rsu_pilot_drafts set title = 'Stale pilot title'
+    where tenant_id = v_tenant and revision = 1;
+  if found then raise exception 'FAIL: stale pilot revision was updated'; end if;
+  begin
+    update public.sweep_rsu_pilot_drafts set revision = 100 where tenant_id = v_tenant;
+    raise exception 'FAIL: the caller can set the pilot revision';
+  exception when insufficient_privilege then null;
+  end;
+end $$;
+
 select set_config('request.jwt.claims',jsonb_build_object('sub',current_setting('sweep_test.participant'),'role','authenticated')::text,true);
 do $$declare v_refused boolean:=false;v_result jsonb;v_column_denied boolean:=false;
 begin
+  if exists(select 1 from public.sweep_rsu_pilot_drafts) then raise exception 'FAIL: participant can read pilot drafts'; end if;
   if not exists(select 1 from public.sweep_knowledge_resources where id=current_setting('sweep_test.resource')::uuid and query_variants @> array['trouble sleeping'] and audience @> array['PARTICIPANT']) then raise exception 'FAIL: participant cannot read approved guide metadata';end if;
   begin execute 'select approved_by from public.sweep_knowledge_resources limit 1';exception when insufficient_privilege then v_column_denied:=true;end;
   if not v_column_denied then raise exception 'FAIL: participant can read internal guide reviewer identity';end if;
@@ -75,6 +101,10 @@ end $$;
 -- Having a reviewer role in a different tenant does not permit withdrawal.
 select set_config('request.jwt.claims',jsonb_build_object('sub',current_setting('sweep_test.hr'),'role','authenticated')::text,true);
 do $$begin
+  if exists (select 1 from public.sweep_rsu_pilot_drafts) then raise exception 'FAIL: another tenant administrator can read a pilot draft'; end if;
+  update public.sweep_rsu_pilot_drafts set title='Other tenant edit'
+    where tenant_id=current_setting('sweep_test.tenant')::uuid;
+  if found then raise exception 'FAIL: another tenant administrator can edit a pilot draft'; end if;
   update public.sweep_knowledge_resources set is_active=false where id=current_setting('sweep_test.resource')::uuid;
   if found then raise exception 'FAIL: another tenant reviewer withdrew guide entry';end if;
 end $$;
@@ -158,6 +188,14 @@ end $$;
 
 reset role;
 do $$declare v_blocked boolean:=false;begin
+  if has_table_privilege('anon', 'public.sweep_rsu_pilot_drafts', 'select') then raise exception 'FAIL: anonymous callers have access to pilot drafts'; end if;
+  if (select count(*) from public.sweep_audit_events
+    where tenant_id = current_setting('sweep_test.tenant')::uuid
+    and actor_id = current_setting('sweep_test.admin')::uuid
+    and action = 'RSU_PILOT_DRAFT_SAVED' and resource_type = 'rsu_pilot_draft'
+    and details in ('{"revision":1}'::jsonb, '{"revision":2}'::jsonb)) <> 2 then
+    raise exception 'FAIL: missing pilot draft revision audit records';
+  end if;
   if (select count(*) from public.sweep_audit_events where tenant_id=current_setting('sweep_test.tenant')::uuid and actor_id=current_setting('sweep_test.pro')::uuid and action='GUIDE_RESOURCE_WITHDRAWN' and resource_type='knowledge_resource' and resource_id=current_setting('sweep_test.resource'))<>1 then raise exception 'FAIL: expected exactly one guide withdrawal audit event';end if;
   if not exists(select 1 from public.sweep_audit_events where action='SUPPORT_DIRECTORY_WITHDRAWN' and resource_type='support_directory' and resource_id=current_setting('sweep_test.support_listing')) then raise exception 'FAIL: support listing withdrawal audit missing';end if;
   begin update public.sweep_assessment_submissions set responses='{}' where campaign_id=current_setting('sweep_test.campaign')::uuid;exception when sqlstate '55000' then v_blocked:=true;end;

@@ -261,6 +261,41 @@ test("administrator publishes a reviewed custom assessment through the interface
   expect(saved.rowCount).toBe(1);
 });
 
+test("an administrator can save a pilot draft without publishing a campaign", async ({ page, context }) => {
+  await signIn(page, "ORG_ADMIN");
+  await page.goto(`/admin?tenant=${tenant}`);
+  await page.getByRole("link", { name: "RSU staff pilot draft" }).click();
+  await expect(page.getByRole("heading", { name: "RSU staff pilot draft" })).toBeVisible();
+
+  const title = page.getByLabel("Title", { exact: true });
+  await title.fill("Synthetic RSU staff pilot");
+  await page.getByLabel("Proposed opening date (optional)").fill("2028-02-23");
+  await page.getByRole("button", { name: "Save pilot draft" }).click();
+  await expect(page.getByRole("status")).toHaveText("Pilot draft saved.");
+  await expect(page.locator("time")).toHaveAttribute("datetime", "2028-03-08");
+
+  const stale = await context.newPage();
+  try {
+    await stale.goto(`/admin/rsu-pilot?tenant=${tenant}`);
+    await expect(stale.getByLabel("Title", { exact: true })).toHaveValue("Synthetic RSU staff pilot");
+    await title.fill("Updated synthetic staff pilot");
+    await page.getByRole("button", { name: "Save pilot draft" }).click();
+    await expect(page.locator('input[name="revision"]')).toHaveValue("2");
+    await stale.getByLabel("Title", { exact: true }).fill("Stale synthetic staff pilot");
+    await stale.getByRole("button", { name: "Save pilot draft" }).click();
+    await expect(stale.getByRole("alert").filter({ hasText: "The draft changed before you saved" })).toBeVisible();
+    await expect(stale.getByLabel("Title", { exact: true })).toHaveValue("Updated synthetic staff pilot");
+  } finally {
+    await stale.close();
+  }
+
+  const published = await database.query(
+    "select id from public.sweep_campaigns where tenant_id = $1 and title = $2",
+    [tenant, "Updated synthetic staff pilot"],
+  );
+  expect(published.rows).toHaveLength(0);
+});
+
 test("mobile participant interface reflows and supports Spanish", async ({ page }) => {
   await page.setViewportSize({ width: 390, height: 844 });
   await signIn(page, "PARTICIPANT");

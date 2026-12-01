@@ -86,6 +86,14 @@ export default async function AdminPage({
         >
           {t("Approved resources")}
         </Link>
+        {membership.role === "ORG_ADMIN" && (
+          <Link
+            className="rounded-lg border bg-white px-3 py-2 text-sm"
+            href={`/admin/rsu-pilot?tenant=${tenant}`}
+          >
+            {t("RSU staff pilot draft")}
+          </Link>
+        )}
         <Link
           className="rounded-lg border bg-white px-3 py-2 text-sm"
           href={`/admin/connections?tenant=${tenant}`}
