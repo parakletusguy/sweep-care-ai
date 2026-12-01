@@ -52,7 +52,9 @@ The live SWEEP database preflight on 1 December 2026 found migration `2026101920
 | [`20261201131500`](../supabase/migrations/20261201131500_support_directory_governance.sql) | Creates the tenant protected service directory and adds verification and withdrawal auditing. |
 | [`20261201135704`](../supabase/migrations/20261201135704_guide_resource_withdrawal.sql) | Adds guide withdrawal, limits member reads to current eligible entries and records withdrawal events. |
 
-Before applying the migrations, match the linked project to the intended application, confirm the pending list again and check whether guide entries have been added since the preflight. Coordinate the schema change and matching app release in the same window. The older guide form submits no review metadata, so its create action will fail once the database requires those fields. Apply the migrations before routing users to the new guide and directory pages, then verify migration history and the matching app routes. Rehearse writing and withdrawing entries on the isolated stack. Any live entry requires reviewed source content and an authorized reviewer.
+On 1 December 2026, the user approved these three migrations for the linked live SWEEP project. The project matched the application's configured project, a fresh preflight found zero guide entries, and the dry run matched the approved list. The database push succeeded. A separate live query confirmed the three recorded versions, forced row level security on both tables, both withdrawal policies, the guide withdrawal column and the restriction on reading reviewer identity. The live directory contained zero records.
+
+The matching application release is a separate rollout step. The older guide form submits no review metadata, so its create action will fail against the new schema. Verify the guide and directory routes after promoting the matching app. The isolated workflow rehearsed guide approval and withdrawal with synthetic records. Any live entry requires reviewed source content and an authorized reviewer.
 
 ## Monitoring and pause procedure
 
