@@ -27,6 +27,7 @@ export async function WorkspaceShell({
             <Link href="/dashboard">{t.mySpace}</Link>
             <Link href="/admin">{t.organization}</Link>
             <Link href="/care-team">{t.careTeam}</Link>
+            <Link href="/support/directory">{t.supportDirectory}</Link>
             <Link href="/trainer">{t.sessions}</Link>
             <form action={signOut}>
               <button className="underline">{t.signOut}</button>

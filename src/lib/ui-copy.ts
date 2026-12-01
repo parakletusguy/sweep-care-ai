@@ -3,6 +3,85 @@ import type { Locale } from "./locale";
 /** Reviewed interface copy only. Assessment questions and source excerpts are
  * intentionally excluded: translating them does not validate an instrument. */
 export const uiTranslations = {
+  "Review the organization support directory": [
+    "Examiner l’annuaire de soutien de l’organisation",
+    "Revisar el directorio de apoyo de la organización",
+  ],
+  "Support directory": ["Annuaire de soutien", "Directorio de apoyo"],
+  "Support directory review": [
+    "Révision de l’annuaire de soutien",
+    "Revisión del directorio de apoyo",
+  ],
+  "Support-directory reviewer access is required.": [
+    "Un rôle de réviseur de l’annuaire de soutien est requis.",
+    "Se requiere acceso de revisor del directorio de apoyo.",
+  ],
+  "An organization membership is required to view its support directory.": [
+    "Une adhésion à l’organisation est requise pour consulter son annuaire de soutien.",
+    "Se requiere pertenecer a la organización para consultar su directorio de apoyo.",
+  ],
+  "Add a verified service": ["Ajouter un service vérifié", "Añadir un servicio verificado"],
+  "Enter only organization-verified details. This listing will be visible to signed-in members of this organization after review. It does not create a support request or notify a responder.": [
+    "Saisissez uniquement des informations vérifiées par l’organisation. Cette fiche sera visible aux membres connectés après examen. Elle ne crée pas de demande et ne prévient aucun intervenant.",
+    "Introduce solo datos verificados por la organización. La ficha será visible para miembros con sesión iniciada tras su revisión. No crea una solicitud ni avisa a un profesional.",
+  ],
+  "Service name": ["Nom du service", "Nombre del servicio"],
+  "Service type": ["Type de service", "Tipo de servicio"],
+  Internal: ["Interne", "Interno"],
+  External: ["Externe", "Externo"],
+  Community: ["Communautaire", "Comunitario"],
+  Emergency: ["Urgence", "Emergencia"],
+  Coverage: ["Couverture", "Cobertura"],
+  Eligibility: ["Admissibilité", "Elegibilidad"],
+  "Operating hours and response expectations": [
+    "Horaires et délais de réponse attendus",
+    "Horario y expectativas de respuesta",
+  ],
+  "How to contact this service": [
+    "Comment contacter ce service",
+    "Cómo contactar con este servicio",
+  ],
+  "Contact page (optional)": ["Page de contact (facultative)", "Página de contacto (opcional)"],
+  "Phone (optional)": ["Téléphone (facultatif)", "Teléfono (opcional)"],
+  "Email (optional)": ["E-mail (facultatif)", "Correo (opcional)"],
+  "Languages (comma separated)": ["Langues (séparées par des virgules)", "Idiomas (separados por comas)"],
+  "Accessibility information": ["Informations d’accessibilité", "Información de accesibilidad"],
+  "Cost information; state unknown when unverified": [
+    "Informations sur le coût ; indiquez s’il est inconnu",
+    "Información sobre el costo; indique si se desconoce",
+  ],
+  "Verification source URL": ["URL de la source de vérification", "URL de la fuente de verificación"],
+  "Last verified on": ["Dernière vérification le", "Última verificación el"],
+  "Review due on": ["Révision prévue le", "Revisión prevista el"],
+  "I verified the service, contact route, eligibility, hours, languages and source. I will withdraw this entry if any detail becomes unsafe or inaccurate.": [
+    "J’ai vérifié le service, le contact, l’admissibilité, les horaires, les langues et la source. Je retirerai cette fiche si une information devient risquée ou inexacte.",
+    "He verificado el servicio, el contacto, la elegibilidad, el horario, los idiomas y la fuente. Retiraré esta ficha si algún dato deja de ser seguro o correcto.",
+  ],
+  "Save verified listing": ["Enregistrer le service vérifié", "Guardar servicio verificado"],
+  "Current review": ["Vérification à jour", "Revisión vigente"],
+  "Expired or withdrawn": ["Expiré ou retiré", "Vencido o retirado"],
+  Verified: ["Vérifié", "Verificado"],
+  Hours: ["Horaires", "Horario"],
+  "Withdraw listing": ["Retirer la fiche", "Retirar ficha"],
+  "No verified support listings are recorded for this organization.": [
+    "Aucun service de soutien vérifié n’est enregistré pour cette organisation.",
+    "No hay servicios de apoyo verificados registrados para esta organización.",
+  ],
+  "These organization-verified listings are informational. Opening a listing does not send a request or notify a responder. If you are in immediate danger, use your local emergency service.": [
+    "Ces fiches vérifiées par l’organisation sont informatives. Leur ouverture n’envoie aucune demande et ne prévient aucun intervenant. En cas de danger immédiat, contactez les services d’urgence locaux.",
+    "Estos listados verificados por la organización son informativos. Abrir uno no envía una solicitud ni avisa a nadie. Si existe peligro inmediato, usa el servicio local de emergencias.",
+  ],
+  Languages: ["Langues", "Idiomas"],
+  "Hours and response expectations": ["Horaires et délais de réponse", "Horario y expectativas de respuesta"],
+  "How to contact": ["Comment contacter", "Cómo contactar"],
+  Accessibility: ["Accessibilité", "Accesibilidad"],
+  Cost: ["Coût", "Costo"],
+  "Contact service": ["Contacter le service", "Contactar servicio"],
+  "Verification source": ["Source de vérification", "Fuente de verificación"],
+  "No current verified listings are available for this organization yet. If you need support, seek options through a trusted local provider.": [
+    "Aucune fiche vérifiée à jour n’est disponible pour cette organisation. Si vous avez besoin de soutien, recherchez un service local de confiance.",
+    "Esta organización aún no tiene listados verificados vigentes. Si necesitas apoyo, busca opciones a través de un proveedor local de confianza.",
+  ],
   Home: ["Accueil", "Inicio"],
   "Care workspace": ["Espace de soutien", "Espacio de apoyo"],
   "Need-to-know access": [
@@ -638,6 +717,76 @@ export const uiTranslations = {
       "Ajoutez uniquement du contenu examiné que vous avez le droit de partager. L’assistant affiche l’extrait exact avec son lien, sans ajouter d’affirmations.",
       "Añade solo contenido revisado que tengas permiso para compartir. El asistente muestra el extracto exacto y su enlace, sin inferir otras afirmaciones.",
     ],
+  "Add an approved answer with its audience, language, jurisdiction and review deadline. Resources without complete, current review metadata are not shown to participants. Existing records remain unchanged; add a reviewed replacement instead of editing history.": [
+    "Ajoutez une réponse approuvée avec son public, sa langue, sa juridiction et sa date de révision. Les ressources sans métadonnées complètes et à jour ne sont pas présentées aux participants. Les entrées existantes restent inchangées ; ajoutez une version révisée au lieu de modifier l’historique.",
+    "Añade una respuesta aprobada con su público, idioma, jurisdicción y fecha límite de revisión. Los recursos sin metadatos de revisión completos y vigentes no se muestran a los participantes. Los registros existentes no cambian; añade una versión revisada en lugar de modificar el historial.",
+  ],
+  "Approved answer variants (one per line)": [
+    "Variantes de recherche approuvées (une par ligne)",
+    "Variantes de búsqueda aprobadas (una por línea)",
+  ],
+  "Participant audience": [
+    "Public participant",
+    "Público participante",
+  ],
+  "Source language code": [
+    "Code de langue de la source",
+    "Código de idioma de la fuente",
+  ],
+  "For example: en or fr": ["Par exemple : en ou fr", "Por ejemplo: en o fr"],
+  "Jurisdiction code": [
+    "Code de juridiction",
+    "Código de jurisdicción",
+  ],
+  "For example: NG or GLOBAL": [
+    "Par exemple : NG ou GLOBAL",
+    "Por ejemplo: NG o GLOBAL",
+  ],
+  "Review due date": [
+    "Date limite de révision",
+    "Fecha límite de revisión",
+  ],
+  "Referral instructions (optional)": [
+    "Instructions d’orientation (facultatif)",
+    "Instrucciones de derivación (opcional)",
+  ],
+  "I have reviewed this answer, audience, language, jurisdiction and review date, and approve this entry for participants.": [
+    "J’ai vérifié cette réponse, son public, sa langue, sa juridiction et sa date de révision, et j’approuve cette entrée pour les participants.",
+    "He revisado esta respuesta, su público, idioma, jurisdicción y fecha de revisión, y apruebo esta entrada para participantes.",
+  ],
+  "Resource is ready for the participant guide": [
+    "La ressource peut être présentée dans le guide des participants",
+    "El recurso está listo para la guía de participantes",
+  ],
+  "Not shown to participants until complete current review metadata is added.": [
+    "Non présentée aux participants tant que les métadonnées de révision complètes et à jour ne sont pas ajoutées.",
+    "No se muestra a los participantes hasta añadir metadatos de revisión completos y vigentes.",
+  ],
+  "Reviewed on": ["Révisé le", "Revisado el"],
+  "Review due": ["Révision prévue", "Revisión prevista"],
+  "Not set": ["Non renseigné", "Sin especificar"],
+  "Audience": ["Public", "Público"],
+  "Jurisdiction": ["Juridiction", "Jurisdicción"],
+  "Referral instructions": [
+    "Instructions d’orientation",
+    "Instrucciones de derivación",
+  ],
+  "Review date must be today or later.": [
+    "La date de révision doit être aujourd’hui ou ultérieure.",
+    "La fecha de revisión debe ser hoy o posterior.",
+  ],
+  "Resource metadata is incomplete or invalid.": [
+    "Les métadonnées de la ressource sont incomplètes ou invalides.",
+    "Los metadatos del recurso están incompletos o no son válidos.",
+  ],
+  "Unable to save approved resource.": [
+    "Impossible d’enregistrer la ressource approuvée.",
+    "No se pudo guardar el recurso aprobado.",
+  ],
+  "Unable to load approved resources.": [
+    "Impossible de charger les ressources approuvées.",
+    "No se pudieron cargar los recursos aprobados.",
+  ],
   "Original source URL": [
     "URL de la source originale",
     "URL de la fuente original",

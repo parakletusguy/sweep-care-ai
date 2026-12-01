@@ -6,15 +6,52 @@ import { workspaceContext, requireRole } from "@/lib/workspace";
 
 async function addResource(form: FormData) {
   "use server";
-  const values = z
+  const parsed = z
     .object({
       tenantId: z.string().uuid(),
       title: z.string().min(2).max(200),
       url: z.string().url().startsWith("https://"),
       excerpt: z.string().min(10).max(6000),
       tags: z.string().min(2).max(500),
+      queryVariants: z
+        .string()
+        .max(4000)
+        .transform((value) => [
+          ...new Set(
+            value
+              .split(/\r?\n/)
+              .map((variant) => variant.trim())
+              .filter(Boolean),
+          ),
+        ])
+        .refine((variants) => variants.length <= 40),
+      audience: z.literal("PARTICIPANT"),
+      languageCode: z
+        .string()
+        .trim()
+        .toLowerCase()
+        .regex(/^[a-z]{2,3}(-[a-z0-9]{2,8})*$/),
+      jurisdictionCode: z
+        .string()
+        .trim()
+        .toUpperCase()
+        .regex(/^GLOBAL$|^[A-Z]{2}$/),
+      reviewDueOn: z
+        .string()
+        .regex(/^\d{4}-\d{2}-\d{2}$/)
+        .refine((value) => {
+          const date = new Date(`${value}T00:00:00.000Z`);
+          return (
+            !Number.isNaN(date.valueOf()) &&
+            date.toISOString().slice(0, 10) === value &&
+            value >= new Date().toISOString().slice(0, 10)
+          );
+        }),
+      referralInstructions: z.string().trim().max(2000).optional(),
     })
-    .parse(Object.fromEntries(form));
+    .safeParse(Object.fromEntries(form));
+  if (!parsed.success) throw new Error("Resource metadata is incomplete or invalid.");
+  const values = parsed.data;
   const { supabase, user, membership } = await workspaceContext(
     values.tenantId,
   );
@@ -25,6 +62,12 @@ async function addResource(form: FormData) {
     url: values.url,
     excerpt: values.excerpt,
     tags: values.tags,
+    query_variants: values.queryVariants,
+    audience: [values.audience],
+    language_code: values.languageCode,
+    jurisdiction_code: values.jurisdictionCode,
+    review_due_on: values.reviewDueOn,
+    referral_instructions: values.referralInstructions || null,
     approved_by: user.id,
   });
   if (error) throw new Error("Unable to save approved resource.");
@@ -49,9 +92,12 @@ export default async function ResourcePage({
     );
   const { data, error } = await supabase
     .from("sweep_knowledge_resources")
-    .select("id,title,url,excerpt,approved_at")
+    .select(
+      "id,title,url,excerpt,query_variants,audience,language_code,jurisdiction_code,approved_at,review_due_on,referral_instructions",
+    )
     .eq("tenant_id", membership.tenant_id);
   if (error) throw new Error("Unable to load approved resources.");
+  const today = new Date().toISOString().slice(0, 10);
   return (
     <WorkspaceShell title={t("Approved resources")}>
       <div className="grid gap-6 md:grid-cols-2">
@@ -61,7 +107,7 @@ export default async function ResourcePage({
           </h2>
           <p className="muted">
             {t(
-              "Only add content you have reviewed and have permission to share. The assistant displays your exact excerpt with its source link. It does not infer additional claims.",
+              "Add an approved answer with its audience, language, jurisdiction and review deadline. Resources without complete, current review metadata are not shown to participants. Existing records remain unchanged; add a reviewed replacement instead of editing history.",
             )}
           </p>
           <input type="hidden" name="tenantId" value={membership.tenant_id} />
@@ -105,10 +151,76 @@ export default async function ResourcePage({
               placeholder={t("For example: sleep, work, stress")}
             />
           </label>
+          <label className="block text-sm">
+            {t("Approved answer variants (one per line)")}
+            <textarea
+              className="field"
+              name="queryVariants"
+              maxLength={4000}
+              rows={4}
+              placeholder={t("For example: sleep, work, stress")}
+            />
+          </label>
+          <fieldset className="rounded-xl border p-4">
+            <legend className="px-1 text-sm font-semibold">
+              {t("Audience")}
+            </legend>
+            <label className="flex min-h-11 items-center gap-3 text-sm">
+              <input
+                type="checkbox"
+                name="audience"
+                value="PARTICIPANT"
+                defaultChecked
+                required
+              />
+              {t("Participant audience")}
+            </label>
+          </fieldset>
+          <div className="grid gap-4 sm:grid-cols-2">
+            <label className="block text-sm">
+              {t("Source language code")}
+              <input
+                className="field"
+                name="languageCode"
+                required
+                maxLength={35}
+                placeholder={t("For example: en or fr")}
+              />
+            </label>
+            <label className="block text-sm">
+              {t("Jurisdiction code")}
+              <input
+                className="field"
+                name="jurisdictionCode"
+                required
+                maxLength={6}
+                placeholder={t("For example: NG or GLOBAL")}
+              />
+            </label>
+          </div>
+          <label className="block text-sm">
+            {t("Review due date")}
+            <input
+              className="field"
+              type="date"
+              name="reviewDueOn"
+              min={today}
+              required
+            />
+          </label>
+          <label className="block text-sm">
+            {t("Referral instructions (optional)")}
+            <textarea
+              className="field"
+              name="referralInstructions"
+              maxLength={2000}
+              rows={3}
+            />
+          </label>
           <label className="flex gap-3 text-sm leading-6">
             <input type="checkbox" required className="mt-1" />
             {t(
-              "I have reviewed this source and approve this excerpt for participants.",
+              "I have reviewed this answer, audience, language, jurisdiction and review date, and approve this entry for participants.",
             )}
           </label>
           <button className="button">{t("Approve and add resource")}</button>
@@ -124,7 +236,41 @@ export default async function ResourcePage({
               >
                 {r.title}
               </a>
+              <p className="mt-2 text-xs text-slate-500">
+                {t("Reviewed on")} {new Date(r.approved_at).toLocaleDateString(locale)}
+                {" · "}
+                {t("Review due")} {r.review_due_on
+                  ? new Date(`${r.review_due_on}T00:00:00`).toLocaleDateString(locale)
+                  : t("Not set")}
+              </p>
+              <p className="muted mt-2">
+                {t("Audience")}: {r.audience?.join(", ") || t("Not set")} · {t("Language")}: {r.language_code || t("Not set")} · {t("Jurisdiction")}: {r.jurisdiction_code || t("Not set")}
+              </p>
               <p className="muted mt-3 whitespace-pre-wrap">{r.excerpt}</p>
+              {r.query_variants?.length ? (
+                <p className="mt-3 text-xs text-slate-500">
+                  {t("Approved answer variants (one per line)")}: {r.query_variants.join(" · ")}
+                </p>
+              ) : null}
+              {r.referral_instructions ? (
+                <p className="muted mt-3 whitespace-pre-wrap">
+                  <span className="font-semibold">{t("Referral instructions")}:</span>{" "}
+                  {r.referral_instructions}
+                </p>
+              ) : null}
+              {r.audience?.includes("PARTICIPANT") &&
+              r.language_code &&
+              r.jurisdiction_code &&
+              r.review_due_on &&
+              r.review_due_on >= today ? (
+                <p className="mt-4 text-sm font-medium text-teal-800">
+                  {t("Resource is ready for the participant guide")}
+                </p>
+              ) : (
+                <p className="mt-4 text-sm text-amber-900">
+                  {t("Not shown to participants until complete current review metadata is added.")}
+                </p>
+              )}
             </article>
           ))}
           {!data?.length ? (

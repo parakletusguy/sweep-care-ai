@@ -1,0 +1,220 @@
+# SWEEP Care AI implementation plan
+
+- **Reviewed:** 1 December 2026
+- **Purpose:** Assess the repository against the pilot specification and define the remaining design and build work.
+- **Pilot scope:** Proposed anonymous adult staff wellbeing pilot at Rivers State University (RSU).
+
+## Executive summary
+
+The repository is a working, deployed foundation for authenticated adult check-ins, tenant-scoped workflows, professional support cases, trainer sessions and reviewed-resource navigation. It is not yet the anonymous RSU staff-pilot product described in the developer specification. The largest gaps are anonymity-preserving campaign delivery, privacy-safe population reporting, the RSU instrument and stressor bank, a launch-ready support directory and response operation, programme action tracking, and a pilot-specific administrator and participant experience.
+
+Treat [SweepCare_AI_Developer_Specification.docx](./SweepCare_AI_Developer_Specification.docx) as the scope and acceptance reference for the proposed RSU pilot. The existing [PRD.md](./PRD.md) remains the platform-wide requirements and safety baseline. The repository's source-of-truth hierarchy in [GEMINI.md](./GEMINI.md) places the PRD above technical specifications; therefore any conflict below needs an explicit product decision recorded in an approved decision record and reconciled with the PRD before implementation. This plan does not silently change either document's requirements.
+
+The sequence is decision and service design first, then the anonymous assessment and support separation, then protected reporting and action planning, followed by operational readiness and a controlled adult pilot. Multi-sector expansion and national survey methodology are later releases.
+
+## Execution status
+
+| Phase | Status | Evidence / next gate |
+| --- | --- | --- |
+| 0 — Decisions and service design | UX/architecture package and repository-grounded threat model drafted; deployment/telemetry assumptions and sponsor/privacy/instrument/support decisions remain unconfirmed. | [RSU pilot Phase 0 design and decision register](./docs/RSU_PILOT_PHASE0.md), [SWEEP Care AI threat model](./SWEEP%20Care%20AI-threat-model.md). Confirm privacy, duplicate, instrument, reporting, deployment and support decisions before enabling anonymous data paths. |
+| 1 — Anonymous campaign and assessment | Not started. | Starts after the anonymity and campaign decisions in Phase 0 are recorded. |
+| 2 — Support workflow and Wellbeing Guide | Review-metadata schema, admin entry, retrieval filtering, and a tenant-scoped verified-service directory workflow implemented locally; RSU content and staffed responders remain pending. Directory pages serve signed-in members only while anonymous handoff decisions are pending. | [Guide content migration](./supabase/migrations/20261201121954_guide_content_governance.sql), [support-directory migration](./supabase/migrations/20261201131500_support_directory_governance.sql). No RSU services are seeded. Local application tests and production build pass; SQL replay is unavailable because Docker is missing. |
+| 3 — Protected reporting and action planning | Not started. | Requires approved minimum reporting base and permitted dimensions. |
+| 4 — RSU pilot readiness and release | Not started. | Requires signed institutional release readiness. |
+| 5 — Multi-sector expansion | Not started. | Requires sector-specific policy and content review. |
+| 6 — National survey and publication | Not started. | Requires an approved statistical protocol and fieldwork controls. |
+
+### Verification evidence recorded so far
+
+- `node_modules\\.bin\\tsc.cmd --noEmit`: passed after the Next.js build generated route types.
+- `npm test`: 30 test files and 142 tests passed.
+- `npm run build`: passed; the new `/admin/support-directory` and `/support/directory` routes are included.
+- Check-in submission and draft API responses now set `Cache-Control: private, no-store, max-age=0` through `src/lib/http/private-response.ts`.
+- Check-in and draft answer maps now enforce the publisher’s 50-question maximum and cap question IDs at 128 characters before database work.
+- Support-directory empty states and assistant refusal copy no longer imply that an unconfigured/staffed organization team is available; local support is described as an unverified option.
+- Guide-resource authenticated reads now use column grants that omit internal `approved_by`; the SQL integration script asserts that a participant cannot select that reviewer UUID.
+- Browser workflow assertions for the draft, submission and duplicate responses’ cache policy were added. `npm run test:e2e` was attempted but stopped at `supabase status`: neither Docker nor Podman is installed, so no SQL or browser test started.
+- `git diff --check`: no whitespace errors; Git reports only line-ending normalization notices.
+- A repository-grounded threat model was added at [SWEEP Care AI-threat-model.md](./SWEEP%20Care%20AI-threat-model.md). It is conditional on documented deployment assumptions; live provider configuration/logging and the unanswered deployment-scope question remain unverified.
+- Supabase migration replay and `supabase/tests/completion_workflows.sql`: not run. Docker is not installed in this environment, so RLS, trigger, and integration behavior remain unverified against PostgreSQL.
+- No database migration was applied remotely, no service records were seeded, and no deployment or campaign was published.
+
+Phase 2 implementation files include the [support-directory reviewer screen](./src/app/admin/support-directory/page.tsx), [member directory](./src/app/support/directory/page.tsx), and [current-listing filter](./src/domain/support/directory.ts). The directory supports authenticated organization members only; using it from an anonymous pilot flow remains behind D-01/D-05 and the support-operation gate D-09.
+
+## Scope and authority
+
+The uploaded developer specification describes three releases:
+
+1. An RSU adult staff pilot with anonymous participation, private in-session feedback, a separate voluntary support request, stressor reporting, a reviewed starter guide, protected group reporting and follow-up actions.
+2. Multi-sector expansion for students, trainers and industry, with confidential supported workflows, localization and growth toward 500 reviewed guide answers.
+3. A national survey workflow with offline collection, sampling methods, weighting, uncertainty, geographic disclosure controls and publication review.
+
+For the first release, build only for adults and only after the institution confirms ownership, support staffing, approved content, instrument rights, privacy settings and reporting rules. The proposed RSU pilot and release order in the specification are not evidence of institutional approval.
+
+The specification is not a full technical blueprint: its “Engineering requirements” heading has no body content. Use the current Next.js/TypeScript/Supabase architecture unless a separately approved architecture decision changes it. Do not introduce the alternate services, queues or vector database proposed in the older phased roadmap without a product and engineering decision.
+
+## Current implementation assessment
+
+This assessment uses the repository and its dated delivery notes. The latest completion report is dated 20 October 2026; production settings and live service behavior were not independently rechecked for this assessment.
+
+| Area | Evidence in the repository | Gap against the pilot specification |
+| --- | --- | --- |
+| Platform foundation | Supabase migrations create `sweep_` tables with forced RLS, tenant and membership checks, immutable submissions and audit controls. Authenticated onboarding, invitations, role management, consent and campaign publishing are described in `docs/COMPLETION_PLAN.md`. | The platform foundation is useful, but the current assessment flow is identified and tied to authenticated members. An anonymous mode needs a separate threat model, data model and database-level access design. |
+| Assessments | The admin builder publishes organization-authored numeric assessments. Campaign and draft/submission workflows are persisted. The UI calls these identified campaigns. | No RSU staff baseline instrument, WHO-5 configuration, licensed wording/translation review, separate exposure and impact stressor items, item-level skip rules or anonymous participant journey is evidenced. |
+| Anonymity and support | The current release supports identified participants and separate authenticated professional case/referral workflows. The completion report explicitly lists anonymous submission as not implemented. | Survey answers, one-response credentials, invitation denominators, logs and optional support requests must not create an identity link that contradicts the privacy promise. An identifiable support request needs a distinct, explicit opt-in flow. |
+| Population reporting | A deterministic in-memory K-suppression engine exists at `src/domain/analytics/privacy-engine.ts`. | `/reports` explicitly says no verified population report is connected. The current helper only suppresses a single cohort below a threshold; it does not establish complete filter, secondary-suppression, differencing, export or anonymous-wave protections. |
+| Scoring and outcomes | A deterministic custom scoring engine and in-memory pre/post outcome engine exist. Persistent custom check-ins use stored scoring definitions. | The pilot's instrument-specific scoring, missingness handling, valid bases, respondent-composition changes and comparable-wave methodology need approval and persisted reporting. Do not apply the custom score to WHO-5 or use a score alone to trigger a crisis classification. |
+| Wellbeing Guide | Resource administration and tenant-scoped retrieval/navigation exist. The completion report says the assistant is retrieval-only, no external model is connected and no approved content corpus is supplied. | Build the RSU starter knowledge base and verified service directory. Add editorial review, audience/language/jurisdiction metadata, review dates, expiry, search aliases, source links, urgent-help handoff and evaluation. A 500-answer corpus is a later content target, not an initial engineering fixture. |
+| Support operations | Persisted case/referral workflows, restricted staff access and audit behavior are implemented and tested per the completion report. | The pilot needs named primary and backup responders, hours, due-time rules, escalation ownership, after-hours behavior and tested queue coverage. Anonymous responses must not silently create identifiable cases. |
+| Programmes and action | Trainer sessions and attendance workflows are persisted; an in-memory programme lifecycle exists. | No verified population report or persisted RSU action plan tying a finding to an owner, budget, approval, milestones, baseline, target and follow-up result is evidenced. |
+| UI and localization | Responsive Next.js screens, English/French/Spanish interface strings and several participant workflows exist. | The RSU VC approval, campaign setup, privacy preview, share/QR distribution, participant anonymous flow, group insights and action-plan experience need design and implementation. UI translation does not equal validated instrument translation. |
+| National fieldwork | No end-to-end national survey implementation is evidenced. | Sampling frames, selection, strata/clusters, weighting, nonresponse, uncertainty, offline capture/sync, assisted participation and publication review are a separate release. |
+
+The existing `docs/PHASED_IMPLEMENTATION_PLAN.md` describes a broad PRD roadmap and labels later capabilities complete, while the newer completion report says population reporting is unavailable and several domain engines remain in-memory. Use the completion report and current persisted routes/migrations for delivered-state claims. Reconcile or date-stamp older status statements as part of documentation cleanup; do not use roadmap labels as release evidence.
+
+## Decisions required before pilot build
+
+Resolve and record these decisions before designing storage or publishing pilot copy:
+
+| Decision | Why it blocks implementation | Safe planning assumption until resolved |
+| --- | --- | --- |
+| Anonymous model and promise | The proposed open link, one-response controls, eligibility checks, invitation denominator and answer storage can create linkable metadata. | Anonymous survey answers are unlinked from identity. If eligibility or repeat prevention needs a credential, independently review the credential service, logs, timestamps, IP/device metadata, support flow and administrator visibility against the stated promise. |
+| Personal feedback versus anonymity | The spec promises private feedback while anonymous participation prevents personal history and later retrieval. | Show feedback only in the active session; do not persist it to an account. Keep longitudinal personal feedback off unless the participant separately chooses an approved identified workflow. |
+| Survey consent, notice and withdrawal | Consent must explain what is and is not anonymous, who can view aggregates, retention, optional text, support limits and withdrawal limitations after anonymous submission. | No collection until the participant notice and consent/decline path are approved. Do not imply that an already unlinked anonymous response can be retrieved or withdrawn. |
+| WHO-5 rights, language and scoring | Use requires approved wording, population suitability, rights/attribution review and a versioned scoring implementation. Its official two-week recall and six-point response scale must not be changed by the app. | Do not ship WHO-5 content or interpretation until the owner and qualified reviewer approve the exact instrument version and use. Keep custom stressor items distinct from validated instrument items. |
+| Interpretation and escalation | Wellbeing feedback and referral copy can be mistaken for diagnosis or emergency monitoring. | No diagnostic labels, score-only crisis flags or unstaffed alert promises. Publish only verified local support information and state staffed hours and response expectations. |
+| Reporting disclosure rules | Small-cell suppression alone does not prevent reconstruction across complementary filters, waves, totals and exports. | Keep reporting disabled until a privacy officer approves the threshold, secondary suppression, minimum bases, filters, release policy and tests. Do not reuse an unapproved K value as a product decision. |
+| Eligible population and invitation denominator | A reliable denominator is needed for response coverage; identifying invitation data must stay separated from anonymous answers. | Report a denominator only when it is verified and cannot be joined to answers. Otherwise label coverage unavailable and report response counts only under the approved disclosure policy. |
+| Human operating model | Optional support requests and urgent disclosures need an actionable, monitored response. | Do not enable urgent escalation until primary/backup ownership, operating hours, route, response SLA and rehearsal are confirmed. |
+| Institutional approvals | Pilot timing, eligible staff groups, language and owners are proposed, not confirmed. | Treat the RSU pilot as proposed. Obtain institutional approval before production campaign setup or invitation. |
+
+## Delivery plan
+
+### Phase 0 — Confirm decisions and service design
+
+**Design work**
+
+- Confirm sponsor, pilot population, staff categories, language, recruitment and closure dates, response expectations and release owner.
+- Map information flows for anonymous answers, optional credentials, private feedback, support requests, staff cases, audit data and reporting. Produce a privacy threat model and a plain-language participant promise.
+- Define the participant journey: campaign landing, consent/privacy notice, support available before participation, assessment, pause/skip behavior, private feedback, optional support request and post-close access.
+- Define the VC/delegate journey: campaign draft, audience and instrument, dates, privacy mode, support readiness, preview of participant content, approval, distribution, closure, report and follow-up actions.
+- Specify role/permission matrix, field-level data classification, retention and deletion rules, accessibility states, error states, low-bandwidth behavior and event/audit logging.
+- Review WHO-5 use, rights, wording and any approved language with qualified reviewers. Review all RSU policies and support listings for reproduction rights and accuracy.
+
+**Build preparation**
+
+- Write decision records for each item above and map approved decisions into PRD amendments or approved pilot requirements.
+- Draw the target logical data flow and trust boundaries. Decide whether anonymity can be supported safely within the existing Supabase project and schemas before any migration is designed.
+- Create a release acceptance matrix that maps each pilot requirement to an owner, screen/API/database component and verification evidence.
+
+**Exit gate:** institutional owner, privacy promise, anonymity model, instrument approval, support operation and disclosure rules are documented. No unresolved decision is silently converted into application behavior.
+
+### Phase 1 — Anonymous campaign and participant assessment
+
+- Add an explicit campaign privacy mode and lifecycle for Draft, In review, Published, Closed and Archived. Require an authorized VC/sponsor approval after a delegate prepares the campaign.
+- Design separate storage and permissions for campaign eligibility/distribution credentials versus answer records. Prove that normal database queries, audit events, email links, application logs, analytics and support workflows cannot join an anonymous answer to a staff identity.
+- Implement mobile-first accessible campaign landing and check-in, including privacy mode before start, readable completion estimate, skip/prefer-not-to-answer behavior, pause/save status, failure recovery, and support link before and after submission.
+- Add repeat-safe submission handling, immutable instrument versions, and one-response controls only in a way consistent with the approved anonymity promise. If no safe implementation satisfies both requirements, expose the conflict to the sponsor rather than weakening the promise.
+- Configure the approved wellbeing instrument as a versioned instrument with exact official text, response labels, recall period, scoring and missing-data rules. Keep local stressor content in a separate module and version.
+- Build the stressor bank with separately calculated exposure and impact denominators, conditional impact follow-ups, “Not applicable” and “Prefer not to answer” states, optional change choices and guarded optional comments.
+- Calculate scores in deterministic code. Present only approved, non-diagnostic private feedback; do not infer diagnosis or emergency status from an aggregate score.
+
+**Exit gate:** approved consent and privacy copy matches real data paths; anonymous and repeat-safe submission is verified against logs and database access; version immutability and participant failure states are demonstrated.
+
+### Phase 2 — Support workflow and Wellbeing Guide
+
+- Launch the optional support request separately from anonymous survey answers. Make the identity handoff explicit, voluntary and separately consented. Create an identifiable case only after the participant chooses that route.
+- Configure the RSU service directory with eligibility, coverage, hours, contact method, languages, accessibility, cost where known, source and last-verified date. Expired/unverified listings cannot be used for urgent routing.
+- Configure named primary and backup responders, triage statuses, due times, after-hours copy, failure/retry behavior, generic notifications, audit events and closure reasons. Rehearse ordinary, urgent, unavailable-staff and notification-failure cases before launch.
+- Seed a small RSU starter set of reviewed answers and policies, tagged by audience, jurisdiction, language, source, version, owner and review/expiry date. Add variant queries and exact citations.
+- Extend the existing retrieval-first assistant to search approved content by phrasing, cite only verified entries, refuse unsupported or expired content and offer the right human contact. It receives no default access to survey answers or clinical records. External generative synthesis remains disabled unless separately approved and passes the AI governance/evaluation gate.
+
+**Exit gate:** all routes have verified content or a safe unavailable state; urgent response is staffed and rehearsed; no survey-answer access is granted to the guide; every optional identity handoff is visible to the participant.
+
+### Phase 3 — Protected reporting and action planning
+
+- Implement a persisted reporting pipeline for response counts, approved response coverage, valid score distributions, missingness, stressor exposure/impact, support barriers and comparable survey waves.
+- Validate response quality and composition before comparing waves. Clearly show bases, missingness, eligibility changes and method limitations. Keep weighted estimates out of the RSU pilot unless a separate sampling design is approved.
+- Build privacy controls across every view, filter, cross-tab, total, map, export and repeated query. Include complementary/secondary suppression and anti-differencing controls. Hide free-text excerpts until an approved disclosure/sanitization workflow exists.
+- Connect the reports UI only to verified persisted aggregates. Keep it unavailable if a report fails its validation or privacy gates; never substitute sample data.
+- Implement an action plan linked to a finding and evidence reference, affected group, proposed change, accountable owner, budget, sponsor approval, milestones, baseline, target, review date and outcome. Use separate owners for distinct pressures where appropriate.
+- Keep programme suggestions grounded in approved sources and in Draft until qualified human review. Track delivery and follow-up data. Report observed changes with non-causal language unless an approved evaluation design supports a stronger claim.
+
+**Exit gate:** report outputs reproduce from persisted source data, pass privacy review over filter/export combinations, and can be audited; actions have human ownership and review dates; reports do not imply causality from simple pre/post differences.
+
+### Phase 4 — RSU pilot readiness and release
+
+- Complete UI design review with sponsor, privacy officer, support team and representative adult staff. Verify WCAG 2.2 AA keyboard, screen reader, contrast, focus and touch behavior on mobile and desktop.
+- Confirm pilot configuration: eligible groups, invite/distribution method, dates, approved languages/instrument, support directory, staffing hours, reporting threshold, retention and release approval.
+- Rehearse campaign publication/approval/closure, submission retry, duplicate submission, support request, urgent disclosure, unavailable responder, data export, failed notification and rollback/recovery procedures in a non-production environment.
+- Complete migration replay, database-level tenant and role tests, anonymity/linkability review, disclosure tests, AI retrieval/refusal evaluations, and end-to-end journeys with synthetic data in an isolated test environment.
+- Prepare a launch checklist and monitoring dashboard for submission failures, stuck support requests, notice delivery, data access and operational coverage. Confirm an owner and stop/pause procedure.
+- Publish only after the institutional sponsor has approved the pilot and all readiness gates pass. The current deployment or preview status alone is not pilot approval.
+
+**Exit gate:** signed pilot readiness record and demonstrated end-to-end workflows; any unmet gate leaves the affected capability disabled.
+
+### Phase 5 — Multi-sector expansion
+
+- Add student, training and industry modules only after the relevant audience, safeguarding, consent and content policies are reviewed.
+- Add confidential identified support workflows as a separately labelled mode, with distinct notice and access rules from anonymous surveys.
+- Expand localization with qualified human review of interface copy and instruments. Preserve original approved instrument versions; never imply that interface translation validates a measure.
+- Grow the approved Wellbeing Guide toward the 500-entry target through content operations and review, not synthetic placeholder records.
+- Add cohort training check-ins and session adjustment records with group-only reporting and private participant feedback.
+
+**Exit gate:** each sector is independently approved for its age groups, language, assessment content, privacy promise and support capacity.
+
+### Phase 6 — National survey and publication workflows
+
+- Design citizen pulse and population survey as different collection modes with accurate respondent labels and data-use notices.
+- Implement offline capture and synchronization only after device security, local encryption, queue retry, conflict handling, shared-device privacy and revocation behavior are approved.
+- Implement methodological metadata for target population, sampling frame, selection, strata/clusters, weights, nonresponse and uncertainty. Show unweighted bases alongside weighted estimates.
+- Restrict geographic detail according to disclosure risk; require methodological/privacy approval and reproducibility checks before publication.
+
+**Exit gate:** approved statistical protocol, documented fieldwork and disclosure review, reproducible estimates and publication sign-off.
+
+## Cross-cutting design and engineering requirements
+
+- **Security and tenancy:** retain the reviewed `sweep_` schema and migration-only workflow unless an approved architecture record changes them. Enforce tenant/role boundaries in Postgres RLS and server authorization. Review views, functions, grants, audit payloads and anonymous routes for privilege bypass or identity linkage.
+- **Data minimization:** keep identity, survey answers, support cases and aggregate reporting separated. Exclude raw sensitive answers and tokens from ordinary logs, notifications, analytics and error reports.
+- **Accessibility and care:** show whether a campaign is anonymous or identified, explain who can see each data type, offer choice and pause/skip paths, use non-stigmatizing language and support a low-bandwidth mobile flow.
+- **Reliability:** make publication, submission, request creation, notifications and synchronization safe to retry. Tell users when an action failed; never show success unless the operation succeeded.
+- **AI governance:** approved knowledge only, citation validation, explicit refusal on missing evidence, prompt-injection defenses, provenance for generated artifacts, visible disclosure and qualified human approval. AI does not score assessments, diagnose, or autonomously route emergencies.
+- **Assessment integrity:** preserve exact approved versions and scoring rules. Missing, skipped, inapplicable and invalid responses remain distinguishable. No proprietary norms, thresholds, or cutoffs are invented.
+- **Evaluation:** use isolated synthetic data for tests. Do not run pilot or production survey data through development tests. Maintain explicit acceptance evidence for privacy, tenancy, scoring, safeguarding, consent, audit and UI workflows.
+
+## Repository work map
+
+Expected work areas (final names depend on approved data-flow design):
+
+- `src/app/admin/` — campaign configuration, review/approval, privacy/support readiness checks and report/action administration.
+- `src/app/check-in/` and `src/app/api/check-in/` — campaign mode, participant notice, anonymous submission and repeat-safe behavior.
+- `src/app/reports/` — persisted privacy-protected reporting and unavailable/error states.
+- `src/app/assistant/`, `src/app/api/assistant/`, `src/domain/ai/` — reviewed RSU guide retrieval, metadata, search variants, citations and refusal behavior.
+- `src/domain/assessment/`, `src/domain/scoring/`, `src/domain/analytics/`, `src/domain/outcomes/` — versioned instruments, stressor responses, approved score calculation, protected aggregates and cautious comparisons.
+- `src/domain/cases/`, `src/domain/safeguarding/`, `src/domain/notifications/` — separate voluntary support flow and staffed escalation operation.
+- `src/domain/programme/`, `src/domain/outcomes/` — persistent action ownership, approval, delivery and follow-up.
+- `src/domain/i18n/`, `src/app/globals.css`, `src/components/` — reviewed language, accessible interaction states and responsive pilot screens.
+- `supabase/migrations/`, `supabase/tests/`, `tests/` — additive schema changes, RLS/grant/immutability/privacy verification and end-to-end flows after the data model is approved.
+- `docs/` — decision records, data-flow/threat model, pilot runbook, content governance, release evidence and refreshed status documentation.
+
+## Definition of done for the RSU pilot
+
+- Sponsor, population, dates, instrument rights/wording, privacy mode, consent, support operation, retention and release approval are recorded.
+- Participant and administrator designs are reviewed for accessibility, privacy clarity and failure/recovery states.
+- Anonymous answers cannot be linked to identities by application/database roles, administrator views, audit records, logs, exports or support workflows under the approved threat model.
+- Assessment versions and scoring are immutable, reproducible and appropriate to the approved instrument; no score alone creates a crisis event.
+- Support remains voluntary and separate; urgent routes display only verified services and are enabled only when monitored.
+- Reports use persisted data, disclose valid bases and limitations, prevent small-cell and differencing disclosure, and contain no raw sensitive answers.
+- Action plans have accountable owners, approval, resources, milestones and review/outcome dates.
+- AI Guide answers cite reviewed sources, refuses unsupported/expired material, and has no default access to assessment/case data.
+- Database, application, accessibility and isolated end-to-end verification evidence is recorded; production publication follows explicit institutional release approval.
+
+## Evidence and references
+
+- Repository release status: [docs/COMPLETION_PLAN.md](./docs/COMPLETION_PLAN.md) (delivery notes last updated 20 October 2026).
+- Platform requirements and authority: [PRD.md](./PRD.md), [GEMINI.md](./GEMINI.md).
+- Prior broad roadmap: [docs/PHASED_IMPLEMENTATION_PLAN.md](./docs/PHASED_IMPLEMENTATION_PLAN.md) (reconcile dated status claims with persisted implementation evidence).
+- Database baseline: `supabase/migrations/`; current report surface: `src/app/reports/page.tsx`; in-memory domain examples: `src/domain/analytics/privacy-engine.ts`, `src/domain/assessment/assessment-manager.ts`, `src/domain/outcomes/outcome-engine.ts`.
+- The WHO-5 publication describes five statements about the past two weeks and a six-point response scale; exact wording, approved version, translation and scoring require review before use: [WHO-5 publication](https://www.who.int/publications/m/item/who-ucn-msd-mhe-2024.01).
+- WHO's mental health at work guideline covers organizational interventions and worker/manager interventions: [WHO guidelines on mental health at work](https://www.who.int/publications/i/item/9789240053052).
+- WHO mhGAP is guidance for non-specialist health workers and health planners/managers; it is an evidence source for qualified referral workflow design, not an automatic crisis classifier: [mhGAP guideline, third edition](https://www.who.int/publications/i/item/9789240084278).

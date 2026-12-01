@@ -11,9 +11,15 @@ const source = {
   id: "known-source",
   title: "Sleep and rest",
   tags: "sleep sommeil sueño",
+  query_variants: ["sommeil", "descanso"],
+  audience: ["PARTICIPANT"],
+  language_code: "en",
+  jurisdiction_code: "GLOBAL",
   url: "https://example.org/sleep",
   excerpt: "Exact approved text, not a clinical recommendation.",
   approved_at: "2026-10-20",
+  review_due_on: "2099-12-31",
+  referral_instructions: null,
 };
 
 describe("Reviewed interface language coverage", () => {

@@ -130,7 +130,7 @@ test.beforeAll(async () => {
     throw error;
   }
   await database.query(
-    "insert into public.sweep_knowledge_resources(tenant_id,title,url,excerpt,tags,approved_by) values($1,'Test sleep resource','https://example.org/test-sleep','Synthetic reviewed excerpt for browser tests only.','sleep rest',$2)",
+    "insert into public.sweep_knowledge_resources(tenant_id,title,url,excerpt,tags,query_variants,audience,language_code,jurisdiction_code,review_due_on,approved_by) values($1,'Test sleep resource','https://example.org/test-sleep','Synthetic reviewed excerpt for browser tests only.','sleep rest',array['trouble sleeping'],array['PARTICIPANT'],'en','GLOBAL','2099-12-31',$2)",
     [tenant, accounts.ORG_ADMIN.id],
   );
   for (const [classification, opener] of [
@@ -189,10 +189,16 @@ test("participant consent, autosave, immutable submission and withdrawal", async
     page.getByRole("button", { name: "Withdraw assessment consent" }),
   ).toBeVisible();
   await page.goto(`/check-in/${campaign}`);
+  const firstDraftResponse = page.waitForResponse(
+    (response) =>
+      response.url().includes(`/api/check-in/${campaign}/draft`) &&
+      response.request().method() === "PUT",
+  );
   await page
     .getByRole("group", { name: "1. Test question one" })
     .getByRole("radio", { name: "4", exact: true })
     .check();
+  expect((await firstDraftResponse).headers()["cache-control"]).toContain("no-store");
   await page.getByRole("button", { name: "Pause and return", exact: true }).click();
   await expect(page).toHaveURL(/\/dashboard$/);
   await page.goto(`/check-in/${campaign}`);
@@ -208,15 +214,22 @@ test("participant consent, autosave, immutable submission and withdrawal", async
   await expect(page.getByRole("status")).toContainText("Draft saved");
   await page.reload();
   await expect(page.getByRole("group", { name: "2. Test question two" }).getByRole("radio", { name: "2", exact: true })).toBeChecked();
+  const submittedResponse = page.waitForResponse(
+    (response) =>
+      response.url().includes("/api/check-in") &&
+      response.request().method() === "POST",
+  );
   await page
     .getByRole("button", { name: "Submit check-in", exact: true })
     .click();
+  expect((await submittedResponse).headers()["cache-control"]).toContain("no-store");
   await expect(page).toHaveURL(/\/dashboard$/);
   await expect(page.getByText(/80\s*\/\s*100/)).toBeVisible();
   const duplicate = await page.request.post("/api/check-in", {
     data: { campaignId: campaign, responses: { q1: 4, q2: 2 } },
   });
   expect(duplicate.status()).toBe(409);
+  expect(duplicate.headers()["cache-control"]).toContain("no-store");
   await page
     .getByRole("button", { name: "Withdraw assessment consent" })
     .click();

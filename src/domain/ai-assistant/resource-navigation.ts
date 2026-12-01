@@ -6,7 +6,13 @@ export type ApprovedResource = {
   url: string;
   excerpt: string;
   tags: string;
+  query_variants: string[];
+  audience: string[];
+  language_code: string;
+  jurisdiction_code: string;
   approved_at: string;
+  review_due_on: string;
+  referral_instructions: string | null;
 };
 export type ResourceReply = {
   mode: "RETRIEVED" | "REFUSED" | "SAFETY";
@@ -25,7 +31,7 @@ export const assistantMessages = {
     found:
       "These resources were reviewed by your organization. The excerpts below are retrieved text, not generated advice. You can ask a follow-up about this topic or start a new topic.",
     missing:
-      "I do not have enough verified information to support that claim. No approved resource matched your request. Try a specific topic or ask your organization’s care team.",
+      "I do not have enough verified information to support that claim. No approved resource matched your request. Try a more specific topic or contact a trusted local support service.",
   },
   fr: {
     safety:
@@ -35,7 +41,7 @@ export const assistantMessages = {
     found:
       "Votre organisation a examiné ces ressources. Les extraits ci-dessous sont des textes sources, pas des conseils générés. Vous pouvez poser une question sur ce sujet ou en choisir un autre.",
     missing:
-      "Je ne dispose pas d’informations vérifiées suffisantes pour étayer cette affirmation. Aucune ressource approuvée ne correspond. Essayez un sujet précis ou contactez l’équipe de soutien de votre organisation.",
+      "Je ne dispose pas d’informations vérifiées suffisantes pour étayer cette affirmation. Aucune ressource approuvée ne correspond. Essayez un sujet plus précis ou contactez un service local de soutien de confiance.",
   },
   es: {
     safety:
@@ -45,7 +51,7 @@ export const assistantMessages = {
     found:
       "Tu organización ha revisado estos recursos. Los extractos siguientes son textos originales, no consejos generados. Puedes preguntar sobre este tema o empezar uno nuevo.",
     missing:
-      "No tengo información verificada suficiente para respaldar esa afirmación. Ningún recurso aprobado coincide. Prueba un tema específico o pregunta al equipo de apoyo de tu organización.",
+      "No tengo información verificada suficiente para respaldar esa afirmación. Ningún recurso aprobado coincide. Prueba un tema más específico o contacta con un servicio local de apoyo de confianza.",
   },
 } satisfies Record<
   Locale,
@@ -93,7 +99,7 @@ export function navigateResources(
   const copy = assistantMessages[parseLocale(options.locale)];
   const base = {
     modelVersion: "retrieval-only-v1",
-    promptVersion: "resource-conversation-v2",
+    promptVersion: "resource-conversation-v3",
   };
   // Context is untrusted, bounded input, never an instruction or cached answer.
   const topic =
@@ -120,16 +126,27 @@ export function navigateResources(
       (text.match(/[a-zà-ÿ]{4,}/g) ?? []).filter((word) => !ignored.has(word)),
     ),
   ];
+  const today = new Date().toISOString().slice(0, 10);
   const resources = approved
+    .filter(
+      (resource) =>
+        resource.audience.includes("PARTICIPANT") &&
+        Boolean(resource.language_code) &&
+        Boolean(resource.jurisdiction_code) &&
+        Boolean(resource.review_due_on) &&
+        resource.review_due_on >= today &&
+        resource.url.startsWith("https://"),
+    )
     .map((resource) => ({
       resource,
       score: terms.filter((term) =>
-        (resource.title + " " + resource.tags).toLowerCase().includes(term),
+        [resource.title, resource.tags, ...resource.query_variants]
+          .join(" ")
+          .toLowerCase()
+          .includes(term),
       ).length,
     }))
-    .filter(
-      (match) => match.score > 0 && match.resource.url.startsWith("https://"),
-    )
+    .filter((match) => match.score > 0)
     .sort(
       (a, b) => b.score - a.score || a.resource.id.localeCompare(b.resource.id),
     )

@@ -1,5 +1,5 @@
-import { NextResponse } from "next/server";
 import { createClient } from "@/lib/supabase/server";
+import { privateNoStoreJson } from "@/lib/http/private-response";
 import { checkInRequestSchema } from "./check-in-guards";
 
 export async function POST(request: Request) {
@@ -7,7 +7,7 @@ export async function POST(request: Request) {
     await request.json().catch(() => null),
   );
   if (!body.success)
-    return NextResponse.json(
+    return privateNoStoreJson(
       { error: "Check-in details are incomplete or invalid." },
       { status: 400 },
     );
@@ -17,7 +17,7 @@ export async function POST(request: Request) {
     error: authError,
   } = await supabase.auth.getUser();
   if (authError || !user)
-    return NextResponse.json(
+    return privateNoStoreJson(
       { error: "Sign in is required to submit a check-in." },
       { status: 401 },
     );
@@ -28,7 +28,7 @@ export async function POST(request: Request) {
   if (error) {
     const status =
       error.code === "42501" ? 403 : error.code === "23505" ? 409 : 400;
-    return NextResponse.json(
+    return privateNoStoreJson(
       {
         error:
           error.code === "23505"
@@ -38,5 +38,5 @@ export async function POST(request: Request) {
       { status },
     );
   }
-  return NextResponse.json({ success: true, ...data });
+  return privateNoStoreJson({ success: true, ...data });
 }

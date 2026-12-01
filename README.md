@@ -16,6 +16,8 @@
 
 The live application is at [careai.sweepacademy.org](https://careai.sweepacademy.org). See [the completion report](docs/COMPLETION_PLAN.md) for verified delivery and outstanding dependencies. The architecture and product principles below describe the intended platform; they are not evidence that every PRD capability is connected in production. In-memory domain engines are not substitutes for persisted workflows.
 
+The proposed RSU adult staff pilot is scoped by the root-level [developer specification](./SweepCare_AI_Developer_Specification.docx). Use the [phased implementation plan](./IMPLEMENTATION_PLAN.md) for the repository assessment and execution status. The PRD remains the platform-wide requirements and safety baseline; conflicts require an approved product decision before implementation.
+
 The current release is adults-only, uses identified custom numeric check-ins, and provides a guided source-based conversation rather than an external generative model. Enterprise providers are not connected. Population reports are unavailable; no sample figures or simulated exports are presented as real outcomes. Interface translations do not validate or translate assessment instruments.
 
 ---

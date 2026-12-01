@@ -1,7 +1,7 @@
-import { NextResponse } from "next/server";
 import { z } from "zod";
 import { createClient } from "@/lib/supabase/server";
-import { scoringRulesSchema } from "../../check-in-guards";
+import { draftResponsesSchema, scoringRulesSchema } from "../../check-in-guards";
+import { privateNoStoreJson } from "@/lib/http/private-response";
 
 export async function PUT(
   request: Request,
@@ -9,17 +9,17 @@ export async function PUT(
 ) {
   const { campaignId } = await params;
   const parsed = z
-    .object({ responses: z.record(z.number().int()) })
+    .object({ responses: draftResponsesSchema })
     .strict()
     .safeParse(await request.json().catch(() => null));
   if (!z.string().uuid().safeParse(campaignId).success || !parsed.success)
-    return NextResponse.json({ error: "Invalid draft." }, { status: 400 });
+    return privateNoStoreJson({ error: "Invalid draft." }, { status: 400 });
   const supabase = await createClient();
   const {
     data: { user },
   } = await supabase.auth.getUser();
   if (!user)
-    return NextResponse.json({ error: "Sign in required." }, { status: 401 });
+    return privateNoStoreJson({ error: "Sign in required." }, { status: 401 });
   const { data: campaign, error: campaignError } = await supabase
     .from("sweep_campaigns")
     .select("tenant_id,assessment_version_id,status,closes_at")
@@ -31,7 +31,7 @@ export async function PUT(
     campaign.status !== "ACTIVE" ||
     new Date(campaign.closes_at) <= new Date()
   )
-    return NextResponse.json(
+    return privateNoStoreJson(
       { error: "Campaign unavailable." },
       { status: 403 },
     );
@@ -52,7 +52,7 @@ export async function PUT(
       );
     })
   )
-    return NextResponse.json({ error: "Invalid answers." }, { status: 400 });
+    return privateNoStoreJson({ error: "Invalid answers." }, { status: 400 });
   const { error } = await supabase
     .from("sweep_assessment_drafts")
     .upsert({
@@ -63,9 +63,9 @@ export async function PUT(
       updated_at: new Date().toISOString(),
     });
   return error
-    ? NextResponse.json(
+    ? privateNoStoreJson(
         { error: "Consent is required to save drafts." },
         { status: 403 },
       )
-    : NextResponse.json({ saved: true });
+    : privateNoStoreJson({ saved: true });
 }

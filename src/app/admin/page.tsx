@@ -63,6 +63,9 @@ export default async function AdminPage({
     throw new Error("Unable to load organization records.");
   return (
     <WorkspaceShell title={tenantName(membership.sweep_tenants)}>
+      <p className="panel mb-5">
+        <Link className="font-semibold text-teal-800 underline" href={`/admin/support-directory?tenant=${tenant}`}>{t("Review the organization support directory")}</Link>
+      </p>
       <nav className="mb-5 flex flex-wrap gap-3">
         {memberships
           .filter((m) =>

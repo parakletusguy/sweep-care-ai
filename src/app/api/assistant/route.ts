@@ -39,8 +39,12 @@ export async function POST(request: Request) {
     );
   const { data: resources, error } = await supabase
     .from("sweep_knowledge_resources")
-    .select("id,title,url,excerpt,tags,approved_at")
-    .eq("tenant_id", body.data.tenantId);
+    .select(
+      "id,title,url,excerpt,tags,query_variants,audience,language_code,jurisdiction_code,approved_at,review_due_on,referral_instructions",
+    )
+    .eq("tenant_id", body.data.tenantId)
+    .contains("audience", ["PARTICIPANT"])
+    .gte("review_due_on", new Date().toISOString().slice(0, 10));
   if (error)
     return NextResponse.json(
       { error: "Approved resources are unavailable." },

@@ -136,10 +136,19 @@ export function ResourceAssistant({
                 <blockquote className="mt-3 whitespace-pre-wrap border-l-2 border-teal-300 pl-4 text-sm leading-7">
                   {r.excerpt}
                 </blockquote>
+                {r.referral_instructions ? (
+                  <p className="muted mt-3 whitespace-pre-wrap">
+                    <span className="font-semibold">
+                      {t("Referral instructions")}:
+                    </span>{" "}
+                    {r.referral_instructions}
+                  </p>
+                ) : null}
                 <p className="mt-3 text-xs text-slate-500">
-                  {t("Approved")}{" "}
-                  {new Date(r.approved_at).toLocaleDateString(locale)} ·{" "}
-                  {t("Source")} {r.id}
+                  {t("Reviewed on")} {new Date(r.approved_at).toLocaleDateString(locale)}
+                  {" · "}{t("Review due")} {new Date(`${r.review_due_on}T00:00:00`).toLocaleDateString(locale)}
+                  {" · "}{t("Language")} {r.language_code} · {t("Jurisdiction")} {r.jurisdiction_code}
+                  {" · "}{t("Audience")} {r.audience.join(", ")}
                 </p>
               </section>
             ))}

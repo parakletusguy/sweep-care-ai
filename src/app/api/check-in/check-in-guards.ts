@@ -2,14 +2,21 @@ import { z } from 'zod';
 import type { QuestionScoringRule } from '@/domain/scoring/types';
 
 const responseValue = z.number().finite();
+const questionId = z.string().min(1).max(128);
+const answerMap = z
+  .record(questionId, responseValue)
+  .refine((responses) => Object.keys(responses).length >= 1 && Object.keys(responses).length <= 50,
+    'Answers must contain between 1 and 50 configured questions.');
+
+export const draftResponsesSchema = z
+  .record(questionId, z.number().int())
+  .refine((responses) => Object.keys(responses).length >= 1 && Object.keys(responses).length <= 50,
+    'Drafts must contain between 1 and 50 configured questions.');
 
 export const checkInRequestSchema = z
   .object({
     campaignId: z.string().uuid(),
-    responses: z.record(z.string().min(1), responseValue).refine(
-      (responses) => Object.keys(responses).length > 0,
-      'At least one response is required.'
-    ),
+    responses: answerMap,
   })
   .strict();
 
@@ -17,7 +24,7 @@ export const scoringRulesSchema = z
   .array(
     z
       .object({
-        questionId: z.string().min(1),
+        questionId,
         domainId: z.string().min(1),
         weight: z.number().finite().positive().optional(),
         reverseScore: z.boolean().optional(),

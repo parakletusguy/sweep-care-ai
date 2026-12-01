@@ -17,20 +17,36 @@ end $$;
 
 set local role authenticated;
 select set_config('request.jwt.claims',jsonb_build_object('sub',current_setting('sweep_test.admin'),'role','authenticated')::text,true);
-do $$declare v_campaign uuid;v_refused boolean:=false;
+do $$declare v_campaign uuid;v_resource uuid;v_support uuid;v_refused boolean:=false;
 begin
   v_campaign:=public.sweep_publish_checkin(current_setting('sweep_test.tenant')::uuid,'Test instrument','Test only',
     '[{"id":"q1","label":"Question one","min":1,"max":5},{"id":"q2","label":"Question two","min":1,"max":5}]',
     '[{"questionId":"q1","domainId":"energy","minScaleVal":1,"maxScaleVal":5},{"questionId":"q2","domainId":"energy","minScaleVal":1,"maxScaleVal":5,"reverseScore":true}]',now()+interval '1 day');
   perform set_config('sweep_test.campaign',v_campaign::text,true);
+  v_refused:=false;
+  begin
+    insert into public.sweep_knowledge_resources(tenant_id,title,url,excerpt,tags,approved_by)
+      values(current_setting('sweep_test.tenant')::uuid,'Incomplete source','https://example.invalid/incomplete','Synthetic source content for a database constraint check.','sleep',auth.uid());
+  exception when check_violation then v_refused:=true;end;
+  if not v_refused then raise exception 'FAIL: incomplete guide review metadata accepted';end if;
+  insert into public.sweep_knowledge_resources(tenant_id,title,url,excerpt,tags,query_variants,audience,language_code,jurisdiction_code,review_due_on,approved_by)
+    values(current_setting('sweep_test.tenant')::uuid,'Reviewed sleep source','https://example.invalid/reviewed','Synthetic source content for a database constraint check.','sleep rest',array['trouble sleeping'],array['PARTICIPANT'],'en','GLOBAL',current_date+30,auth.uid()) returning id into v_resource;
+  perform set_config('sweep_test.resource',v_resource::text,true);
+  insert into public.sweep_support_directory(tenant_id,service_name,service_type,coverage,eligibility,operating_hours,contact_instructions,contact_url,languages,accessibility,cost_information,jurisdiction_code,source_url,last_verified_on,review_due_on)
+    values(current_setting('sweep_test.tenant')::uuid,'Synthetic integration listing','INTERNAL','Integration cohort only','Test participant','Test hours','Use synthetic test route','https://example.invalid/contact',array['en'],'Test accessibility','Synthetic cost field','NG','https://example.invalid/source',current_date,current_date+30) returning id into v_support;
+  perform set_config('sweep_test.support_listing',v_support::text,true);
   if (select count(*) from public.sweep_cases where tenant_id=current_setting('sweep_test.tenant')::uuid)<>0 then raise exception 'FAIL: administrator sees sensitive cases';end if;
   begin perform public.sweep_manage_member(current_setting('sweep_test.tenant')::uuid,auth.uid(),'PARTICIPANT',true);exception when others then v_refused:=true;end;
   if not v_refused then raise exception 'FAIL: last administrator demoted';end if;
 end $$;
 
 select set_config('request.jwt.claims',jsonb_build_object('sub',current_setting('sweep_test.participant'),'role','authenticated')::text,true);
-do $$declare v_refused boolean:=false;v_result jsonb;
+do $$declare v_refused boolean:=false;v_result jsonb;v_column_denied boolean:=false;
 begin
+  if not exists(select 1 from public.sweep_knowledge_resources where id=current_setting('sweep_test.resource')::uuid and query_variants @> array['trouble sleeping'] and audience @> array['PARTICIPANT']) then raise exception 'FAIL: participant cannot read approved guide metadata';end if;
+  begin execute 'select approved_by from public.sweep_knowledge_resources limit 1';exception when insufficient_privilege then v_column_denied:=true;end;
+  if not v_column_denied then raise exception 'FAIL: participant can read internal guide reviewer identity';end if;
+  if not exists(select 1 from public.sweep_support_directory where id=current_setting('sweep_test.support_listing')::uuid and is_active and review_due_on>=current_date) then raise exception 'FAIL: participant cannot read current verified directory listing';end if;
   begin perform public.sweep_submit_checkin(current_setting('sweep_test.campaign')::uuid,'{"q1":4,"q2":2}');exception when insufficient_privilege then v_refused:=true;end;
   if not v_refused then raise exception 'FAIL: submission without consent';end if;
   insert into public.sweep_consents(tenant_id,participant_id,category,granted,policy_version) values(current_setting('sweep_test.tenant')::uuid,auth.uid(),'CORE_ASSESSMENT',true,'integration');
@@ -51,6 +67,17 @@ begin
   begin perform public.sweep_invite(current_setting('sweep_test.tenant')::uuid,'intruder@example.invalid','ORG_ADMIN');exception when insufficient_privilege then v_refused:=true;end;
   if not v_refused then raise exception 'FAIL: participant created privileged invitation';end if;
   if (select count(*) from public.sweep_assessment_submissions)<>1 then raise exception 'FAIL: own result invisible';end if;
+end $$;
+
+select set_config('request.jwt.claims',jsonb_build_object('sub',current_setting('sweep_test.admin'),'role','authenticated')::text,true);
+do $$begin
+  update public.sweep_support_directory set is_active=false where id=current_setting('sweep_test.support_listing')::uuid;
+  if exists(select 1 from public.sweep_support_directory where id=current_setting('sweep_test.support_listing')::uuid and is_active) then raise exception 'FAIL: reviewer could not withdraw a support listing';end if;
+  if not exists(select 1 from public.sweep_audit_events where resource_type='support_directory' and resource_id=current_setting('sweep_test.support_listing')) then raise exception 'FAIL: support listing audit missing';end if;
+end $$;
+select set_config('request.jwt.claims',jsonb_build_object('sub',current_setting('sweep_test.participant'),'role','authenticated')::text,true);
+do $$begin
+  if exists(select 1 from public.sweep_support_directory where id=current_setting('sweep_test.support_listing')::uuid) then raise exception 'FAIL: withdrawn support listing is visible to participant';end if;
 end $$;
 
 select set_config('request.jwt.claims',jsonb_build_object('sub',current_setting('sweep_test.hr'),'role','authenticated')::text,true);
