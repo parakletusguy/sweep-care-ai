@@ -74,11 +74,15 @@ export function CheckInForm({
           <span>
             {answered} {t.of} {questions.length} {t.answered}
           </span>
-          <Link className="underline" href="/">
+          <Link
+            className="inline-flex min-h-11 items-center rounded px-2 underline underline-offset-4 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-teal-700"
+            href="/"
+          >
             {t.quickExit}
           </Link>
         </div>
         <progress
+          aria-label={`${answered} ${t.of} ${questions.length} ${t.answered}`}
           className="mt-3 h-2 w-full accent-teal-700"
           max={questions.length}
           value={answered}
