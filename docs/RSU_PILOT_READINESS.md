@@ -11,7 +11,7 @@ For a release candidate, record the candidate commit and migration range, target
 | Institutional sponsor and delegated release operator | Eligible adult staff, collection dates, distribution method, launch authority and publication sequence | Approved campaign configuration, participant preview, named operator and approved distribution instructions. Covers D-02, D-10 and D-12. |
 | Privacy and security owners | Anonymity promise, consent notice, session feedback, identity handoff, retention and permitted text fields | Decision records for D-01, D-04, D-05, D-07, D-10 and D-11. Attach the data flow, tested permissions and hosting telemetry review. |
 | Instrument and methods reviewers | Exact measure and language, scoring, incomplete responses, retry and duplicate assumptions, reporting bases and coverage | Approved instrument and scoring version, comparison rules, disclosure evidence and denominator source or recorded unavailability. Covers D-03, D-06, D-07 and D-08. |
-| Support and safeguarding leads | Voluntary handoff, verified directory, primary and backup coverage, response hours and incident response | Approved handoff notice, service review, responder rota and successful rehearsal of ordinary, urgent and after-hours paths. Covers D-05 and D-09. |
+| Support and safeguarding leads | Public directory entries, service hours, routes and the directory's operating limits | Approval for public display, service contact verification and rehearsal of the available, empty and withdrawn states. Covers D-05 and D-09. |
 | Engineering and operations | Candidate build, migrations, operational signals, pause and recovery | Isolated test results for the candidate, rollout and recovery rehearsal, named operational owner and verified access to the controls. |
 
 For each sign-off, capture the approver, role, date, decision IDs and version or evidence link. If a candidate changes an approved item, record which owners need to review the changed evidence before publication.
@@ -26,7 +26,7 @@ Use synthetic users and responses in an isolated environment. Record the candida
 | Decline, skip, submit and retry | Declining ends collection. The instrument handles optional, inapplicable and missing responses using the approved rules. Retrying an uncertain submission produces the approved result for the same attempt. Feedback is available only as allowed by the session policy. |
 | Close or pause collection | With an already open participant tab, exercise a pause or closure and retry a write. The server denies further writes and shows the approved closed or unavailable state. Check that previously accepted records remain available only to the approved paths. |
 | Verify the anonymity boundary | Check database permission paths, browser storage and cookies, referrers, request and provider logs, retries, reports and support records with synthetic markers. Compare observable linkability and retention with the approved participant notice. |
-| Use the support handoff | A participant reads the separate notice before supplying contact information. The participant’s explicit choice produces the expected support case and receipt. A survey submission alone produces no case. Exercise primary, backup, after-hours and failed-notification paths. |
+| Use the directory from the survey | Open the public directory before consent and after submission or closure. Check the stated availability and service contact routes. Directory navigation carries no attempt or answer information and creates no case or alert. |
 | Verify guide and directory content | Confirm the approved entries, source links and review dates. Exercise missing, expired and withdrawn entries. A new guide search omits withdrawn entries and preserves source citations for eligible results. |
 | Review and export a report | Reproduce the report from its approved data version. Verify bases, missingness and permitted filters, complementary suppression, repeated-query behavior and the actual exported artifact. Confirm the approval flow before sharing it. |
 | Plan an action and follow-up | Start from an approved finding and track owner, resources, approval, milestones and review date. Check that the follow-up method preserves the approved basis for comparison and uses the agreed interpretation language. |
@@ -36,7 +36,7 @@ Use synthetic users and responses in an isolated environment. Record the candida
 ## Launch and closeout
 
 1. Identify the release candidate and complete the release record. Verify that the candidate passed the isolated database and browser workflow and that the remaining manual checks passed.
-2. Confirm support coverage for the collection window and verify the participant-facing contact details against the reviewed directory. Review the approved distribution message and verify a sample link or code.
+2. Confirm the reviewed directory entries and service hours for the collection window. Review the approved distribution message and verify the shared link.
 3. Obtain the sponsor publication approval for that candidate, then open distribution through the approved channel. Save the campaign version and opening time with the release record.
 4. During collection, review the agreed operational signals. Escalate through the named institutional and operations contacts if the approved operating conditions are no longer met.
 5. Close collection at the approved time. Verify closure from a participant session and the write API. Verify retained data and deletion jobs against the approved schedule.
@@ -61,7 +61,6 @@ The matching application release is a separate rollout step. The older guide for
 | Signal to rehearse | Who responds | What to check |
 | --- | --- | --- |
 | Submission failures or unexpected writes after closure | Release operator and engineering | Inspect aggregate error counts and campaign state. Confirm affected writes can be stopped at the server and retry behavior matches the approved notice. |
-| Unassigned/overdue support requests or failed notices | Support lead and backup | Check the restricted queue, coverage and delivery status. Verify the approved backup route and after-hours message. |
 | Unavailable or inaccurate service information | Directory reviewer and support lead | Withdraw the inaccurate listing, confirm the current participant directory and verify any replacement before publication. |
 | Unexpected data access or disclosure | Privacy/security owner and release operator | Restrict the affected access or report path, preserve evidence in the approved restricted location and follow the institutional incident procedure. |
 

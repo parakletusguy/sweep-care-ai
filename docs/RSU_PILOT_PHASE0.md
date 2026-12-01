@@ -1,12 +1,12 @@
 # RSU pilot Phase 0 design and decision register
 
-- **Status:** Design proposal; owner decisions pending
+- **Status:** Pilot direction recorded. Institutional approvals and remaining policy details are pending.
 - **Date:** 1 December 2026
 - **Applies to:** Proposed RSU adult staff pilot in `SweepCare_AI_Developer_Specification.docx`
 
 ## Purpose
 
-Turn the pilot specification into implementation-ready UX and technical decisions without changing the existing PRD or enabling an unreviewed data path. The specification requires an anonymous adult staff survey, private feedback, a separate voluntary support form, protected group results and institution-owned follow-up actions. The repository supports identified check-ins today. Its submission RPC rejects campaigns marked anonymous, even though the campaign record already has an `is_anonymous` field.
+The specification describes an anonymous adult staff survey, private feedback, a voluntary support form, protected group results and institution-owned follow-up actions. The user's pilot decision starts with a verified directory and defers the support form. The identified platform check-in remains a separate workflow.
 
 The current PRD permits anonymous or identified campaigns but leaves the minimum reportable group size unresolved (TBD-PRIV-001). This proposal separates the anonymous pathway from the existing authenticated pathway. It does not treat anonymous answers as eligible for a participant account, case queue, or personal history.
 
@@ -24,8 +24,8 @@ flowchart TD
     Survey -->|answers without identity fields| Intake[Constrained anonymous intake]
     Intake --> AnswerStore[(Separate answer store)]
     AnswerStore -->|validated aggregates only| Report[Disclosure reviewed group report]
-    Survey -->|optional separate choice| Support[Identified support request]
-    Support -->|explicit notice and consent| Queue[Staffed support queue]
+    Notice -->|optional| Directory[Verified service directory]
+    Survey -->|optional| Directory
     Admin -->|approved aggregate finding| Action[Owned and budgeted action plan]
     Report --> Action
 ```
@@ -34,22 +34,33 @@ The diagram is a proposed design boundary, not an approved implementation archit
 
 ## Decision register
 
-An owner should record each selected option and its approval date before the corresponding feature is enabled. The recommendations below are safe starting points for discussion, not claims of institutional approval.
+The user selected **1A, 2B and 3A** on 1 December 2026. These are product decisions for the pilot design. The required owners still sign off on the policy and release evidence listed below.
 
 | ID | Decision | Recommended pilot default | Required owner(s) | Status |
 | --- | --- | --- | --- | --- |
-| D-01 | What does “anonymous” promise cover? | No person-level identifier in answer tables, API payloads, participant audit trail, reports or ordinary application logs. Inspect hosting/network telemetry separately; disclose any retained metadata and retention. | RSU sponsor, privacy/security owner | Pending |
-| D-02 | Is access eligibility verified? | Use one shared campaign URL/code. Do not import staff rosters or send identity-bound survey links for the first pilot. | RSU sponsor, privacy owner | Pending |
-| D-03 | What counts as a duplicate? | Make network retries of the same submitted attempt idempotent. Do not claim one response per person when no person-level credential is used. Review whether duplicate-response risk is acceptable. | RSU sponsor, research/methods owner | Pending |
-| D-04 | Is personal feedback retained? | Show feedback once in the active browser session. Do not attach anonymous answers or results to a named account or personal history. | RSU sponsor, privacy owner | Pending |
-| D-05 | How is help requested? | Keep a separate voluntary support form that explains the identity handoff and data visibility before asking for contact information. Never auto-create a case from a survey score. | RSU support lead, privacy owner | Pending |
-| D-06 | Which measure and language ship? | Use no external validated instrument until its exact version, rights, population suitability, wording and language are reviewed. Keep local stressors separate. | Qualified instrument reviewer, sponsor | Pending |
-| D-07 | What reporting minimum and dimensions are allowed? | Keep reporting disabled until the minimum cohort, secondary suppression, permitted cuts, wave comparisons and export rules are approved. Do not infer the policy from a database default. | RSU privacy officer, research/methods owner | Pending |
-| D-08 | What denominator supports coverage? | Do not display response rate until an eligible-population denominator is verified and cannot be joined to answer records. Otherwise show only approved aggregate counts and label coverage unavailable. | RSU sponsor, research/methods owner | Pending |
-| D-09 | Who handles support and when? | No urgent alert or staffed response promise until primary/backup responders, hours, route, failure handling and escalation rehearsal are recorded. | RSU support lead, safeguarding lead | Pending |
-| D-10 | What are collection, retention and closure dates? | Do not open a live campaign until the sponsor sets and approves them; prevent access after closure except to the roles and aggregates approved for retention. | RSU sponsor, privacy owner | Pending |
-| D-11 | Is optional free text enabled? | Start with structured options only. Enable comments after privacy notice, access restrictions, redaction/review process and export exclusion are approved. | RSU sponsor, privacy owner | Pending |
-| D-12 | What role approves launch and reports? | Delegate may draft; named sponsor/VC role approves publication and the first disclosure-reviewed report. | RSU sponsor, platform product owner | Pending |
+| D-01 | What does “anonymous” promise cover? | Use a shared link with no sign-in or staff roster. Verify hosting and network metadata and its retention before approving the participant notice. | RSU sponsor, privacy/security owner | 1A sets the product direction. Telemetry review and approved notice pending. |
+| D-02 | Is access eligibility verified? | Share one campaign link with eligible adult staff. The link can be forwarded and does not prove eligibility. | RSU sponsor, privacy owner | 1A selected. Eligible staff groups pending. |
+| D-03 | What counts as a duplicate? | Count retries of the same submitted attempt once. A participant can start another attempt. Report counts as submissions rather than unique staff. | RSU sponsor, research/methods owner | 1A selected. |
+| D-04 | Is personal feedback retained? | Show feedback in the active browser session. Keep it out of account history and public result retrieval. | RSU sponsor, privacy owner | 1A selected. Feedback interpretation awaits the instrument decision. |
+| D-05 | How is help requested? | Offer a verified directory. A participant can contact the listed service directly. | RSU support lead, privacy owner | 3A selected. A staffed request form is deferred. |
+| D-06 | Which measure and language ship? | Prepare WHO-5 for formal review. Keep local stressors separate. | Qualified instrument reviewer, sponsor | WHO-5 selected for review. Exact version, language, use rights and scoring approval pending. |
+| D-07 | What reporting minimum and dimensions are allowed? | Report faculty with department detail where safe, plus a separate academic versus non-academic view. | RSU privacy officer, research/methods owner | Breakdown selected. Thresholds, mapping and technical disclosure review pending. |
+| D-08 | What denominator supports coverage? | Report approved counts of submissions. Coverage remains unavailable until reviewers approve a denominator and a method that accounts for possible repeat submissions. | RSU sponsor, research/methods owner | Pending. A staff count alone cannot establish a unique-person response rate. |
+| D-09 | Who handles support and when? | Verify the listed services, contact routes and coverage. The directory provides information and does not monitor the survey. | RSU support lead, safeguarding lead | 3A defers a platform response queue. Directory listings and ownership pending. |
+| D-10 | What are collection, retention and closure dates? | Plan for the proposed window and retention below. Start dates and the final schedule require approval. | RSU sponsor, privacy owner | Recommendations requested. |
+| D-11 | Is optional free text enabled? | Accept structured options only in this pilot. | RSU sponsor, privacy owner | 1A selected. |
+| D-12 | What role approves launch and reports? | The Vice-Chancellor approves campaign publication and report release. A delegate may prepare the materials for review. | RSU Vice-Chancellor, platform product owner | VC selected. Named operator and authority verification pending. |
+
+### Recommendations for approval
+
+| Area | Proposed pilot setting |
+| --- | --- |
+| Audience and language | Invite currently employed adult academic and non-academic staff. Have RSU confirm how part-time, contract and cross-appointed staff fit. Start with the official English WHO-5 and English notices. Add a language when RSU confirms the need and a qualified reviewer approves the exact available version. |
+| Instrument review | Use the October 2024 WHO-5 publication as the review candidate. Ask the VC to appoint a qualified wellbeing instrument reviewer and a methods reviewer to check population fit, exact wording, missingness, scoring and non-diagnostic feedback. Have the product owner confirm usage rights and attribution for this deployment before reproducing any item text. [WHO-5 publication](https://www.who.int/publications/m/item/who-ucn-msd-mhe-2024.01) |
+| Subgroup reporting | Start at a minimum of 15 valid submissions for every published subgroup and every metric. Route small departments to their faculty aggregate where the full release remains safe. Review totals, percentages, overlapping views and complementary suppression before publication. Keep faculty/department and staff category as separate views for the first wave. Keep downloads disabled while the first release is under review. The threshold is a proposal for RSU, with disclosure review still required. [ONS guidance on complementary suppression and differencing](https://www.ons.gov.uk/methodology/methodologytopicsandstatisticalconcepts/disclosurecontrol/policyonprotectingconfidentialityintablesofbirthanddeathstatistics) |
+| Report approval | Assign the first disclosure review to RSU's privacy lead and an appointed methods reviewer. The VC signs off on the scope and publication of the resulting aggregate report. |
+| Collection | Open for 14 calendar days in West Africa Time after the VC approves the release, using one shared link and a general reminder at the midpoint. RSU selects the actual dates. |
+| Retention | Retain raw anonymous answers for up to 90 days after campaign closure for verification and corrections. Retain the approved disclosure-reviewed aggregates for 12 months for follow-up review. Verify deletion timing, backup expiry and telemetry retention before publishing the notice. |
 
 ## UX design outline
 
@@ -60,13 +71,13 @@ An owner should record each selected option and its approval date before the cor
 3. Keep a visible “Get support” route before the first question and after completion/closure.
 4. Complete the instrument and optional local stressor items with explicit skip, not-applicable and prefer-not-to-answer states. Use a short section count and progress label, autosave state only if the approved design can do so without creating a linkable draft, and a safe retry after failure.
 5. Show private session feedback and interpretation limitations. Do not show personal history or imply monitoring.
-6. Offer a distinct, optional support form with its own privacy notice and explicit transition to identified information.
+6. Let the participant open the verified directory and choose whether to contact a service directly.
 
 ### Administrator and sponsor journey
 
 1. Choose the adult staff pilot template and configure eligible population description, dates, languages, instrument version, support directory, privacy mode and reporting policy.
 2. Prepare the campaign as a delegate; preview the participant notice, questions, private feedback, group report fields and QR/share screen.
-3. Complete system readiness checks: approved instrument, staffed support coverage, privacy model, report threshold, retention and owner assignments.
+3. Complete system readiness checks for the instrument, directory verification, privacy model, reporting policy, retention and owner assignments.
 4. Route the draft to a named sponsor for approval. Publish only after all readiness checks pass.
 5. Review validated group results with visible bases, missingness, coverage limitations, suppression explanations and method notes.
 6. Create action records with finding/evidence, affected group, owner, budget, approval, milestones, baseline, target and review date.
@@ -89,8 +100,8 @@ Use the existing visual foundation in `src/app/globals.css`: teal for primary ac
 | Campaign start | Narrow centered column; campaign title; prominent “Anonymous survey” or “Identified check-in” badge; purpose, eligibility, time estimate, notice summary, “Who can see what?” disclosure and support link. | Continue to consent; decline and exit; open support directory. Expired/closed campaign shows closure and support links without an enabled start action. |
 | Consent and privacy | Plain-language summary first, expandable full notice, separate optional items, clear yes/no controls and a link back to support. Never preselect consent. | Continue only after required acknowledgement; decline ends the collection flow. Explain limits on withdrawal where unlinked anonymous submissions cannot be found after submission. |
 | Assessment | Single-column question card with section label, progress text and optional progress bar; question and recall period; accessible fieldset/radio controls; visible “Prefer not to answer” and “Not applicable” where the item allows them. | Previous/Next; skip optional item; save/retry status if persistence is approved. Block next only for an explicitly required item. Confirm before leaving if locally stored work could be lost. |
-| Submit and feedback | Submission confirmation only after server success; summarize the participant's approved feedback in DATA / CALCULATION / INTERPRETATION / NEXT STEP order; no diagnosis or emergency claim. | Retry a failed send using the same idempotency key; open separate support form; finish and clear temporary local answer state. Do not provide anonymous result retrieval. |
-| Voluntary support request | A separate route and visual boundary. Before any identity field, explain who receives the request, expected response hours, data recorded and whether the message is monitored now. Collect only approved contact and request fields. | Submit creates a case only after explicit opt-in. Show success only on confirmed persistence; show retryable failure without claiming contact was made. Emergency copy uses verified configured local resources only. |
+| Submit and feedback | Show confirmation after the server accepts the attempt. Present approved feedback in DATA / CALCULATION / INTERPRETATION / NEXT STEP order. | Retry an uncertain send with the same attempt key. Offer the directory after submission. Clear temporary answer state when the participant finishes. |
+| Support directory | Show only verified services separately from survey answers and feedback. Explain how to contact each service and when the service is available. | Open the directory from the start, feedback or closed screen without carrying the attempt key or answers. |
 | Campaign setup | Admin wizard with persistent step list: Scope → Measure → Support → Privacy → Preview → Approval. Show readiness checklist and explain why each item is required. Keep draft fields separate from existing identified campaign creation until anonymous mode is implemented and reviewed. | Save draft, preview participant view, request approval. Publish is unavailable while a required decision or configuration is missing. No live send from a preview. |
 | Sponsor preview and approval | Participant preview beside an admin summary of campaign dates, audience, instrument version, support coverage, privacy mode, report rules and distribution. Present a single explicit approval decision and named approver. | Return for edits or approve publication. Approval record includes actor, time and campaign version; editing after approval returns campaign to draft/review. |
 | Group report | Start with response base and coverage status, then instrument results and exposure/impact blocks with separate valid bases and missingness; suppression notices occupy the cell location and explain which rule applies without revealing suppressed values. | Filters only from approved dimensions; no raw rows. Download/export remains disabled until the same disclosure rules are applied and independently checked on the exported file. |
@@ -120,10 +131,36 @@ This is the proposed boundary to validate in the threat model before migrations 
 - For anonymous campaigns, use a separate response table or schema with only campaign/version references, response payload, deterministic score snapshot if approved, and submission timestamp. No `participant_id`, email, membership, case ID or reusable person-level token belongs in that answer record.
 - Expose no direct anonymous table reads or writes through the Supabase Data API. Use a narrowly scoped server/database operation that validates campaign state, campaign mode, instrument version, answer schema and repeat-safe request key. Review any privileged database function and its grants, `search_path`, input validation and ownership carefully.
 - Avoid storing respondent drafts server-side until the privacy review establishes whether draft recovery can satisfy the anonymity promise. An in-browser draft is a separate UX/storage decision because shared-device retention has privacy implications.
-- Keep optional support submissions in the existing protected support workflow only after an explicit identity handoff; do not place their identifiers in the anonymous survey record.
+- Give the pilot a separate directory read path for entries explicitly approved for public viewing. Keep the signed-in directory and case workflow separate from anonymous survey traffic.
 - Treat IP address, user-agent, request IDs, error tracing, cookies, analytics, QR referrers and support links as possible linkability channels. Review what the host and monitoring providers retain; minimize, redact or disclose these fields according to approved policy.
 - Build aggregate reporting as a separate read path. Do not provide report users a raw-answer query or combine identity rosters with anonymous records. Apply approved primary/secondary suppression and query controls before dashboards and exports.
 - Keep reporting disabled while threshold and allowed segmentation remain unresolved. A schema default is not sponsor approval.
+
+### Shared-link survey implementation contract
+
+This is a candidate interface for privacy and engineering review. It follows the 1A and 3A decisions and leaves policy values to the named owners.
+
+| Step | Developer handoff | Evidence |
+| --- | --- | --- |
+| Start | Resolve a campaign by a shared opaque reference. Return only its public presentation, availability, approved notice, structured questionnaire version and directory link. Do not read the signed-in Supabase session on the public survey path. | The same shared link works in a fresh browser and a signed-in browser without creating an account, personalized campaign URL or identity-bearing event. |
+| Consent | Present the approved notice and require an explicit choice before showing questions. Bind the submission to the approved notice and instrument versions. | Decline leaves no answer row. A changed or mismatched notice or instrument blocks the submit and prompts a fresh review. |
+| Compose | Keep the attempt and draft in browser memory for the active session. Use a strict answer schema and explicit structured states for answered, skipped, not applicable and prefer not to answer where allowed. Apply the approved instrument and stressor rules separately. | Refresh or exit clears unsubmitted answers. Unknown item keys, invalid option codes and text fields fail validation. No answers appear in storage, navigation or unrelated requests. |
+| Accept | Use one private database operation to check campaign state, validate the versions, and insert the answer and retry receipt atomically. Limit the receipt to the campaign and attempt. A repeated request with the same attempt and same payload acknowledges the prior write. A conflicting payload fails without replacing the answer. | Simultaneous retries produce one submission, a failed transaction leaves neither record, and an uncertain response can be retried without adding a row. A new attempt remains possible. Closing or pausing the campaign prevents new writes. |
+| Feedback | Return approved feedback only with successful submission or its allowed retry. Bind it to the in-memory attempt and omit a public result lookup. The server can calculate it from the validated request instead of exposing a saved answer or sending an answer identifier. | The response uses private no-store caching. A browser that opens only the campaign link cannot recover anyone's feedback, even if the user has an existing account. |
+| Directory | Link to an information page serving only current entries reviewed for public viewing. Keep source/contact links free of survey state and configure a no-referrer policy on the survey path. | Opening a listing sends no answer, score, attempt key, case data or survey identifier to a provider. Withdrawn listings disappear from the public path. Contacting a service is the participant's choice. |
+
+Use a random attempt key for one in-memory attempt and keep it out of URLs, logs and reports. Review a campaign-scoped receipt with protected request comparison material and no identity foreign keys. The privacy owner must approve any retry retention, collection timestamp granularity and deletion schedule. Prefer the least precise timestamps that meet the verified retention and reporting needs. A separate host review must verify cookies, real request logging, proxy metadata and monitoring retention before the partner can approve the public notice.
+
+### Subgroup reporting release contract
+
+The first report design supports preapproved subgroups under 2B. Review a fixed set of outputs for each closed wave rather than giving report viewers unrestricted query access. Record the approved dimensions and category mappings before adding any subgroup field to the survey. Use broad category codes and offer an approved nonresponse option where appropriate. Keep the underlying rows outside the report access path.
+
+- Document the valid base for each metric, including missing questionnaire items and the different stressor exposure and impact bases. Gate each value and its base separately. A published cohort count does not authorize each metric inside it.
+- Review the full release together, including totals, category rows, percentages, missingness, overlapping dimensions, other waves and any export. Suppress additional values when the remaining releases could expose a withheld small group. Represent withheld values and bases as unavailable in the released data and accessible table.
+- Version the policy and release snapshot with the evidence and reviewer. Test the candidate output against previous releases and the actual downloadable content if exports are authorized. Show observed differences with comparable-wave limitations.
+- Label repeatable submissions as submissions throughout. Leave unique-person coverage unavailable unless a reviewed method can support that claim without breaking the shared-link privacy promise.
+
+Confirm the RSU faculty-to-department mapping, the handling of administrative departments and nonresponses, the minimum base, wave comparisons, and the disclosure reviewers. Keep the separate academic and non-academic release in the disclosure review because combining it with another table can expose small groups.
 
 ## Pilot verification matrix
 
@@ -133,8 +170,8 @@ This is the proposed boundary to validate in the threat model before migrations 
 | Consent and privacy notice | Approved copy matches observable data collection and states any remaining metadata, retention, support staffing and post-submit limitations. |
 | Versioned instrument | Approved exact wording, language, rights, scoring, missing-data rules and intended population are stored with an immutable version. |
 | Safe submissions | Closed/unpublished campaigns reject writes; malformed payloads fail; request retries do not create duplicate records; successful submissions render only session feedback. |
-| Support handoff | Survey use does not create a case; a separate voluntary form explains the identity handoff and only authorized responders can read it. |
-| Support operation | Primary/backup availability, hours, response expectations, after-hours behavior, notification failure and escalation are rehearsed. |
+| Support directory | Verified, current, public approved listings appear before consent and after feedback or closure. Survey navigation carries no attempt key, answer or personal result to the directory. |
+| Support boundary | Directory access and survey submission create no case or responder alert. Display the service's verified hours and contact route. |
 | Group reporting | Approved minimum base and all filter/export combinations pass small-cell, secondary-suppression and differencing checks. |
 | Audit and reliability | Sensitive reads are audited without copying answers or identity tokens into audit details; failed writes and notices are visible as failures. |
 | Accessibility | Mobile and keyboard-only flows, screen-reader labels/status, contrast, focus, zoom and low-bandwidth recovery are reviewed. |
@@ -146,7 +183,7 @@ This is the proposed boundary to validate in the threat model before migrations 
 - **REQUIREMENTS BEING IMPLEMENTED:** Translate pilot scope into a privacy boundary, role journeys, decision register and acceptance evidence.
 - **FILES/MODULES AFFECTED:** `docs/RSU_PILOT_PHASE0.md`.
 - **KNOWN ASSUMPTIONS:** Proposed adult-only RSU pilot; anonymous answer data and identified help requests remain separate.
-- **TBDs ENCOUNTERED:** D-01 through D-12 above.
+- **TBDs ENCOUNTERED:** See the current status for each decision above.
 - **SECURITY/PRIVACY IMPACT:** Documentation only; no route, schema, permission, threshold or live campaign changed.
 - **TEST PLAN:** Cross-check against PRD sections 26, 29, 30, 35–38, 58–63, 85, 103, 105 and 108; compare the database submission function and app check-in route to the proposed boundaries.
 

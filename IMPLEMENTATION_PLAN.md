@@ -16,10 +16,10 @@ The sequence is decision and service design first, then the anonymous assessment
 
 | Phase | Status | Evidence / next gate |
 | --- | --- | --- |
-| 0 — Decisions and service design | UX/architecture package and repository-grounded threat model drafted; deployment/telemetry assumptions and sponsor/privacy/instrument/support decisions remain unconfirmed. | [RSU pilot Phase 0 design and decision register](./docs/RSU_PILOT_PHASE0.md), [SWEEP Care AI threat model](./SWEEP%20Care%20AI-threat-model.md). Confirm privacy, duplicate, instrument, reporting, deployment and support decisions before enabling anonymous data paths. |
-| 1 — Anonymous campaign and assessment | Not started. | Starts after the anonymity and campaign decisions in Phase 0 are recorded. |
-| 2 — Support workflow and Wellbeing Guide | Reviewer approval and withdrawal for guide entries, retrieval filtering, and a verified service directory for signed-in organization members. RSU content and staffed responders remain pending. | [Guide withdrawal migration](./supabase/migrations/20261201135704_guide_resource_withdrawal.sql), [support directory migration](./supabase/migrations/20261201131500_support_directory_governance.sql). See verification evidence below. |
-| 3 — Protected reporting and action planning | Not started. | Requires approved minimum reporting base and permitted dimensions. |
+| 0 — Decisions and service design | Shared anonymous link, directory-only support, faculty and department reporting, separate academic and non-academic reporting, WHO-5 for review and VC publication approval. | [Decision register](./docs/RSU_PILOT_PHASE0.md#decision-register) records the choices and [recommendations](./docs/RSU_PILOT_PHASE0.md#recommendations-for-approval) awaiting confirmation. |
+| 1 — Anonymous campaign and assessment | Shared-link intake, attempt retry and session feedback contract drafted. | [Implementation contract](./docs/RSU_PILOT_PHASE0.md#shared-link-survey-implementation-contract). Review telemetry, storage and instrument before enabling collection. |
+| 2 — Support workflow and Wellbeing Guide | Signed-in guide and directory foundations are in place. The pilot starts with verified information and direct service contact. | [Guide withdrawal migration](./supabase/migrations/20261201135704_guide_resource_withdrawal.sql), [support directory migration](./supabase/migrations/20261201131500_support_directory_governance.sql). Public listing approval and RSU content remain pending. |
+| 3 — Protected reporting and action planning | Subgroup reporting selected. Release contract drafted. | [Release contract](./docs/RSU_PILOT_PHASE0.md#subgroup-reporting-release-contract). Requires approved minimum bases, permitted dimensions and release approval. |
 | 4 — RSU pilot readiness and release | Draft rehearsal and release runbook. | [RSU pilot release runbook](./docs/RSU_PILOT_READINESS.md). Institutional approval, implementation and rehearsal remain pending. |
 | 5 — Multi-sector expansion | Not started. | Requires sector-specific policy and content review. |
 | 6 — National survey and publication | Not started. | Requires an approved statistical protocol and fieldwork controls. |
@@ -125,13 +125,13 @@ Resolve and record these decisions before designing storage or publishing pilot 
 
 ### Phase 2 — Support workflow and Wellbeing Guide
 
-- Launch the optional support request separately from anonymous survey answers. Make the identity handoff explicit, voluntary and separately consented. Create an identifiable case only after the participant chooses that route.
+- Launch the verified service directory as an information path separate from anonymous survey answers. Participants decide whether to contact a service directly. The optional identified support form is deferred by 3A.
 - Configure the RSU service directory with eligibility, coverage, hours, contact method, languages, accessibility, cost where known, source and last-verified date. Expired/unverified listings cannot be used for urgent routing.
-- Configure named primary and backup responders, triage statuses, due times, after-hours copy, failure/retry behavior, generic notifications, audit events and closure reasons. Rehearse ordinary, urgent, unavailable-staff and notification-failure cases before launch.
+- Rehearse directory visibility, public viewing approval, current hours and withdrawal. Named responders, platform triage and escalation rehearsal apply if a staffed request workflow is approved later.
 - Seed a small RSU starter set of reviewed answers and policies, tagged by audience, jurisdiction, language, source, version, owner and review/expiry date. Add variant queries and exact citations.
 - Extend the existing retrieval-first assistant to search approved content by phrasing, cite only verified entries, refuse unsupported or expired content and offer the right human contact. It receives no default access to survey answers or clinical records. External generative synthesis remains disabled unless separately approved and passes the AI governance/evaluation gate.
 
-**Exit gate:** all routes have verified content or a safe unavailable state; urgent response is staffed and rehearsed; no survey-answer access is granted to the guide; every optional identity handoff is visible to the participant.
+**Exit gate:** the directory exposes only approved, current entries and has a safe unavailable state. The guide and directory have no survey-answer access, and the survey carries no attempt information when participants open the directory.
 
 ### Phase 3 — Protected reporting and action planning
 
