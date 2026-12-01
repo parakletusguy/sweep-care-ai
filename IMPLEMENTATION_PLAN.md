@@ -17,7 +17,7 @@ The sequence is decision and service design first, then the anonymous assessment
 | Phase | Status | Evidence / next gate |
 | --- | --- | --- |
 | 0 — Decisions and service design | User approved the build settings for the shared anonymous link, directory-only support, subgroup reporting, 15-submission minimum, English WHO-5 review, collection and retention. | [Approved build settings](./docs/RSU_PILOT_PHASE0.md#approved-build-settings), [RSU website faculty and department list](./docs/RSU_FACULTY_DEPARTMENT_LIST.md). Institutional structure, instrument use, notice and release sign-offs remain pending. |
-| 1 — Anonymous campaign and assessment | Organization administrators can prepare a versioned campaign draft with a proposed 14-day collection window. | [Implementation contract](./docs/RSU_PILOT_PHASE0.md#shared-link-survey-implementation-contract). Review telemetry, storage and instrument before enabling collection. The draft migration requires isolated verification before live rollout. |
+| 1 — Anonymous campaign and assessment | Organization administrators can save a campaign draft with a proposed 14-day collection window and protection against stale edits. | [Implementation contract](./docs/RSU_PILOT_PHASE0.md#shared-link-survey-implementation-contract). The draft migration passed isolated verification. Review telemetry, storage and instrument before enabling collection. |
 | 2 — Support workflow and Wellbeing Guide | Signed-in guide and directory foundations are in place. The pilot starts with verified information and direct service contact. | [Guide withdrawal migration](./supabase/migrations/20261201135704_guide_resource_withdrawal.sql), [support directory migration](./supabase/migrations/20261201131500_support_directory_governance.sql). Public listing approval and RSU content remain pending. |
 | 3 — Protected reporting and action planning | The count candidate checks minimum bases across faculty, department and staff-category views. | [Release contract](./docs/RSU_PILOT_PHASE0.md#subgroup-reporting-release-contract). Report data, reviewer workflow and disclosure approval remain required. |
 | 4 — RSU pilot readiness and release | Draft rehearsal and release runbook. | [RSU pilot release runbook](./docs/RSU_PILOT_READINESS.md). Institutional approval, implementation and rehearsal remain pending. |
@@ -26,6 +26,7 @@ The sequence is decision and service design first, then the anonymous assessment
 
 ### Verification evidence recorded so far
 
+- GitHub replayed the pilot draft migration and passed the transactional database checks and all 12 browser journeys for `22db261`. The draft coverage checks organization access, the proposed closing date, stale edits, audit records and separation from published campaigns. [Isolated workflow](https://github.com/parakletusguy/sweep-care-ai/actions/runs/46698394172).
 - The RSU count candidate checks each metric's valid submissions against the configured minimum. Synthetic tests cover faculty fallback, the residual of unclassified submissions and intersections between department and staff-category views. The candidate still requires disclosure review before any report release.
 - `node_modules\\.bin\\tsc.cmd --noEmit`: passed after the Next.js build generated route types.
 - `npm test`: 30 test files and 142 tests passed.
