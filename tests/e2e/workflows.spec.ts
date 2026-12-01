@@ -274,13 +274,22 @@ test("an administrator can save a pilot draft without publishing a campaign", as
   await expect(page.getByRole("status")).toHaveText("Pilot draft saved.");
   await expect(page.locator("time")).toHaveAttribute("datetime", "2028-03-08");
 
+  const saveCopy = page.getByRole("button", { name: "Save review copy" });
+  await saveCopy.click();
+  await expect(page.getByRole("status")).toHaveText("Review copy saved.");
+  await expect(page.getByRole("heading", { name: "Synthetic RSU staff pilot" })).toBeVisible();
+  await saveCopy.click();
+  await expect(page.getByRole("status")).toHaveText("A review copy already exists for this revision.");
+
   const stale = await context.newPage();
   try {
     await stale.goto(`/admin/rsu-pilot?tenant=${tenant}`);
     await expect(stale.getByLabel("Title", { exact: true })).toHaveValue("Synthetic RSU staff pilot");
     await title.fill("Updated synthetic staff pilot");
-    await page.getByRole("button", { name: "Save pilot draft" }).click();
-    await expect(page.locator('input[name="revision"]')).toHaveValue("2");
+    const saveDraft = page.getByRole("button", { name: "Save pilot draft" });
+    await saveDraft.click();
+    const draftForm = page.locator("form").filter({ has: saveDraft });
+    await expect(draftForm.locator('input[name="revision"]')).toHaveValue("2");
     await stale.getByLabel("Title", { exact: true }).fill("Stale synthetic staff pilot");
     await stale.getByRole("button", { name: "Save pilot draft" }).click();
     await expect(stale.getByRole("alert").filter({ hasText: "The draft changed before you saved" })).toBeVisible();
@@ -288,6 +297,13 @@ test("an administrator can save a pilot draft without publishing a campaign", as
   } finally {
     await stale.close();
   }
+
+  await saveCopy.click();
+  await expect(page.getByRole("status")).toHaveText("Review copy saved.");
+  await expect(page.getByRole("heading", { name: "Updated synthetic staff pilot" })).toBeVisible();
+  await page.getByRole("link", { name: "Revision 1" }).click();
+  await expect(page.getByRole("heading", { name: "Synthetic RSU staff pilot" })).toBeVisible();
+  await expect(title).toHaveValue("Updated synthetic staff pilot");
 
   const published = await database.query(
     "select id from public.sweep_campaigns where tenant_id = $1 and title = $2",

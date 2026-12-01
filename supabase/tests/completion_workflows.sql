@@ -53,9 +53,25 @@ begin
   if v_closes is distinct from date '2028-03-08' or v_revision is distinct from 1 then
     raise exception 'FAIL: pilot draft closing date or first revision is wrong';
   end if;
-  update public.sweep_rsu_pilot_drafts set description = 'Revised pilot description'
+  if public.sweep_save_rsu_pilot_review_copy(v_tenant, 1) is distinct from 'saved' then
+    raise exception 'FAIL: pilot review copy save failed';
+  end if;
+  if not exists (select 1 from public.sweep_rsu_pilot_review_copies where tenant_id = v_tenant and revision = 1 and closes_on = v_closes) then
+    raise exception 'FAIL: pilot review copy was not saved';
+  end if;
+  if public.sweep_save_rsu_pilot_review_copy(v_tenant, 1) is distinct from 'already_saved' then
+    raise exception 'FAIL: repeated pilot review copy did not reuse the copy';
+  end if;
+
+  update public.sweep_rsu_pilot_drafts set title = 'Revised synthetic RSU pilot', description = 'Revised pilot description'
     where tenant_id = v_tenant and revision = 1 returning revision into v_revision;
   if v_revision is distinct from 2 then raise exception 'FAIL: pilot revision did not advance'; end if;
+  if public.sweep_save_rsu_pilot_review_copy(v_tenant, 1) is distinct from 'conflict' then
+    raise exception 'FAIL: stale revision accepted for review';
+  end if;
+  if not exists(select 1 from public.sweep_rsu_pilot_review_copies where tenant_id = v_tenant and revision = 1 and title = 'Synthetic RSU pilot') then
+    raise exception 'FAIL: draft editing changed the saved review copy';
+  end if;
   update public.sweep_rsu_pilot_drafts set title = 'Stale pilot title'
     where tenant_id = v_tenant and revision = 1;
   if found then raise exception 'FAIL: stale pilot revision was updated'; end if;
@@ -64,12 +80,19 @@ begin
     raise exception 'FAIL: the caller can set the pilot revision';
   exception when insufficient_privilege then null;
   end;
+  begin
+    insert into public.sweep_rsu_pilot_review_copies(tenant_id, revision, title, description)
+      values(v_tenant, 2, 'Unverified review copy', '');
+    raise exception 'FAIL: direct review copy insertion allowed';
+  exception when insufficient_privilege then null;
+  end;
 end $$;
 
 select set_config('request.jwt.claims',jsonb_build_object('sub',current_setting('sweep_test.participant'),'role','authenticated')::text,true);
 do $$declare v_refused boolean:=false;v_result jsonb;v_column_denied boolean:=false;
 begin
   if exists(select 1 from public.sweep_rsu_pilot_drafts) then raise exception 'FAIL: participant can read pilot drafts'; end if;
+  if exists(select 1 from public.sweep_rsu_pilot_review_copies) then raise exception 'FAIL: participant can read pilot review copies'; end if;
   if not exists(select 1 from public.sweep_knowledge_resources where id=current_setting('sweep_test.resource')::uuid and query_variants @> array['trouble sleeping'] and audience @> array['PARTICIPANT']) then raise exception 'FAIL: participant cannot read approved guide metadata';end if;
   begin execute 'select approved_by from public.sweep_knowledge_resources limit 1';exception when insufficient_privilege then v_column_denied:=true;end;
   if not v_column_denied then raise exception 'FAIL: participant can read internal guide reviewer identity';end if;
@@ -102,6 +125,12 @@ end $$;
 select set_config('request.jwt.claims',jsonb_build_object('sub',current_setting('sweep_test.hr'),'role','authenticated')::text,true);
 do $$begin
   if exists (select 1 from public.sweep_rsu_pilot_drafts) then raise exception 'FAIL: another tenant administrator can read a pilot draft'; end if;
+  if exists (select 1 from public.sweep_rsu_pilot_review_copies) then raise exception 'FAIL: another tenant administrator can read a review copy'; end if;
+  begin
+    perform public.sweep_save_rsu_pilot_review_copy(current_setting('sweep_test.tenant')::uuid, 2);
+    raise exception 'FAIL: another tenant administrator can save a review copy';
+  exception when insufficient_privilege then null;
+  end;
   update public.sweep_rsu_pilot_drafts set title='Other tenant edit'
     where tenant_id=current_setting('sweep_test.tenant')::uuid;
   if found then raise exception 'FAIL: another tenant administrator can edit a pilot draft'; end if;
@@ -189,6 +218,22 @@ end $$;
 reset role;
 do $$declare v_blocked boolean:=false;begin
   if has_table_privilege('anon', 'public.sweep_rsu_pilot_drafts', 'select') then raise exception 'FAIL: anonymous callers have access to pilot drafts'; end if;
+  if has_table_privilege('anon', 'public.sweep_rsu_pilot_review_copies', 'select') or
+     has_function_privilege('anon', 'public.sweep_save_rsu_pilot_review_copy(uuid, integer)', 'execute') then
+    raise exception 'FAIL: anonymous callers have access to pilot review copies';
+  end if;
+  if (select count(*) from public.sweep_audit_events
+    where tenant_id = current_setting('sweep_test.tenant')::uuid
+    and actor_id = current_setting('sweep_test.admin')::uuid
+    and action = 'RSU_PILOT_REVIEW_COPY_SAVED' and details = '{"revision":1}'::jsonb) <> 1 then
+    raise exception 'FAIL: missing or duplicate pilot review audit entry';
+  end if;
+  begin
+    update public.sweep_rsu_pilot_review_copies set title = 'Unapproved rewrite'
+      where tenant_id = current_setting('sweep_test.tenant')::uuid;
+    raise exception 'FAIL: pilot review copy can be rewritten';
+  exception when sqlstate '55000' then null;
+  end;
   if (select count(*) from public.sweep_audit_events
     where tenant_id = current_setting('sweep_test.tenant')::uuid
     and actor_id = current_setting('sweep_test.admin')::uuid

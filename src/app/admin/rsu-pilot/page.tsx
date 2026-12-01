@@ -4,7 +4,7 @@ import { redirect } from "next/navigation";
 import { WorkspaceShell } from "@/components/workspace-shell";
 import { serverLocale } from "@/lib/server-locale";
 import { requireRole, tenantName, workspaceContext } from "@/lib/workspace";
-import { pilotDraftInput } from "./draft-input";
+import { pilotDraftInput, pilotDraftRevisionInput } from "./draft-input";
 
 async function saveDraft(form: FormData) {
   "use server";
@@ -29,12 +29,32 @@ async function saveDraft(form: FormData) {
   redirect(`/admin/rsu-pilot?tenant=${tenantId}&draft=${status}`);
 }
 
+async function saveReviewCopy(form: FormData) {
+  "use server";
+  const parsed = pilotDraftRevisionInput.safeParse(Object.fromEntries(form));
+  if (!parsed.success || parsed.data.revision === 0) throw new Error("Invalid pilot revision.");
+
+  const { tenantId, revision } = parsed.data;
+  const { supabase, membership } = await workspaceContext(tenantId);
+  requireRole(membership?.role, ["ORG_ADMIN"]);
+  const { data, error } = await supabase.rpc("sweep_save_rsu_pilot_review_copy", {
+    p_tenant: tenantId,
+    p_revision: revision,
+  });
+  const base = `/admin/rsu-pilot?tenant=${tenantId}`;
+  if (error) redirect(`${base}&copy=unavailable`);
+  if (data === "conflict") redirect(`${base}&copy=conflict`);
+  if (data !== "saved" && data !== "already_saved") redirect(`${base}&copy=unavailable`);
+  revalidatePath("/admin/rsu-pilot");
+  redirect(`${base}&review=${revision}&copy=${data}`);
+}
+
 export default async function RsuPilotDraftPage({
   searchParams,
 }: {
-  searchParams: Promise<{ tenant?: string; draft?: string }>;
+  searchParams: Promise<{ tenant?: string; draft?: string; review?: string; copy?: string }>;
 }) {
-  const { tenant, draft: result } = await searchParams;
+  const { tenant, draft: result, review, copy: copyStatus } = await searchParams;
   const { locale, t } = await serverLocale();
   const { supabase, membership } = await workspaceContext(tenant);
   const title = t("RSU staff pilot draft");
@@ -48,11 +68,30 @@ export default async function RsuPilotDraftPage({
   }
 
   const tenantId = membership.tenant_id;
-  const { data: draft, error } = await supabase.from("sweep_rsu_pilot_drafts")
+  const reviewRevision = pilotDraftRevisionInput.safeParse({ tenantId, revision: review });
+  const reviewQuery = supabase.from("sweep_rsu_pilot_review_copies")
     .select("title,description,opens_on,closes_on,revision")
-    .eq("tenant_id", tenantId)
-    .maybeSingle();
+    .eq("tenant_id", tenantId);
+  const [{ data: draft, error }, { data: copies, error: copiesError }, selected] =
+    await Promise.all([
+      supabase.from("sweep_rsu_pilot_drafts")
+        .select("title,description,opens_on,closes_on,revision")
+        .eq("tenant_id", tenantId)
+        .maybeSingle(),
+      supabase.from("sweep_rsu_pilot_review_copies")
+        .select("revision")
+        .eq("tenant_id", tenantId)
+        .order("revision", { ascending: false })
+        .limit(10),
+      review === undefined
+        ? reviewQuery.order("revision", { ascending: false }).limit(1).maybeSingle()
+        : reviewRevision.success && reviewRevision.data.revision > 0
+          ? reviewQuery.eq("revision", reviewRevision.data.revision).maybeSingle()
+          : Promise.resolve({ data: null, error: null }),
+    ]);
   const dateFormat = new Intl.DateTimeFormat(locale, { dateStyle: "long", timeZone: "UTC" });
+  const formatDate = (date: string) => dateFormat.format(new Date(`${date}T00:00:00Z`));
+  const reviewCopy = selected.data;
 
   return (
     <WorkspaceShell title={title}>
@@ -95,20 +134,76 @@ export default async function RsuPilotDraftPage({
             {draft?.closes_on && (
               <p>
                 {t("Proposed closing date")}{" "}
-                <time dateTime={draft.closes_on}>{dateFormat.format(new Date(`${draft.closes_on}T00:00:00Z`))}</time>
+                <time dateTime={draft.closes_on}>{formatDate(draft.closes_on)}</time>
               </p>
             )}
             <button className="button">{t("Save pilot draft")}</button>
           </form>
-          <section className="panel" aria-labelledby="pilot-review">
-            <h2 id="pilot-review" className="text-xl font-semibold">{t("Before publication")}</h2>
-            <p className="mt-3">{t("This draft is for planning. The Vice-Chancellor approves publication after the required reviews.")}</p>
-            <ul className="mt-4 list-disc space-y-2 pl-5">
-              <li>{t("Confirm the participants, faculty and department structure, and collection dates.")}</li>
-              <li>{t("Approve the privacy notice, instrument and verified support listings.")}</li>
-              <li>{t("Review retention and subgroup reporting protections.")}</li>
-            </ul>
-          </section>
+          <div className="space-y-6">
+            <section className="panel" aria-labelledby="pilot-review">
+              <h2 id="pilot-review" className="text-xl font-semibold">{t("Before publication")}</h2>
+              <p className="mt-3">{t("This draft is for planning. The Vice-Chancellor approves publication after the required reviews.")}</p>
+              <ul className="mt-4 list-disc space-y-2 pl-5">
+                <li>{t("Confirm the participants, faculty and department structure, and collection dates.")}</li>
+                <li>{t("Approve the privacy notice, instrument and verified support listings.")}</li>
+                <li>{t("Review retention and subgroup reporting protections.")}</li>
+              </ul>
+            </section>
+            <section className="panel space-y-4" aria-labelledby="pilot-copies">
+              <h2 id="pilot-copies" className="text-xl font-semibold">{t("Review copies")}</h2>
+              {copiesError || selected.error ? (
+                <p role="alert">{t("Review copies are unavailable.")}</p>
+              ) : (
+                <>
+                  <p className="muted">{t("Save a fixed copy of the campaign details for review.")}</p>
+                  {copyStatus === "saved" && reviewCopy && <p role="status">{t("Review copy saved.")}</p>}
+                  {copyStatus === "already_saved" && reviewCopy && <p role="status">{t("A review copy already exists for this revision.")}</p>}
+                  {copyStatus === "conflict" && <p role="alert">{t("The draft changed. Check the current revision before saving a review copy.")}</p>}
+                  {copyStatus === "unavailable" && <p role="alert">{t("The review copy could not be saved. Please try again.")}</p>}
+                  {draft && (
+                    <form action={saveReviewCopy}>
+                      <input type="hidden" name="tenantId" value={tenantId} />
+                      <input type="hidden" name="revision" value={draft.revision} />
+                      <button className="button">{t("Save review copy")}</button>
+                    </form>
+                  )}
+                  {copies?.length ? (
+                    <nav aria-label={t("Recent review copies")} className="flex flex-wrap gap-2">
+                      {copies.map((item) => (
+                        <Link
+                          key={item.revision}
+                          href={`/admin/rsu-pilot?tenant=${tenantId}&review=${item.revision}`}
+                          className="inline-flex min-h-11 items-center rounded border px-3 text-sm text-teal-800 underline"
+                          aria-current={reviewCopy?.revision === item.revision ? "page" : undefined}
+                        >
+                          {t("Revision")} {item.revision}
+                        </Link>
+                      ))}
+                    </nav>
+                  ) : null}
+                  {reviewCopy ? (
+                    <article className="rounded-lg border p-4">
+                      <p className="muted">{t("Saved revision")} {reviewCopy.revision}</p>
+                      <h3 className="mt-1 font-semibold">{reviewCopy.title}</h3>
+                      {reviewCopy.description && <p className="mt-2 whitespace-pre-wrap break-words">{reviewCopy.description}</p>}
+                      {reviewCopy.opens_on && reviewCopy.closes_on && (
+                        <p className="mt-2">
+                          {t("Proposed collection window")}{" "}
+                          <time dateTime={reviewCopy.opens_on}>{formatDate(reviewCopy.opens_on)}</time>
+                          {" – "}
+                          <time dateTime={reviewCopy.closes_on}>{formatDate(reviewCopy.closes_on)}</time>
+                        </p>
+                      )}
+                    </article>
+                  ) : review !== undefined ? (
+                    <p>{t("This review copy is unavailable.")}</p>
+                  ) : (
+                    <p className="muted">{t("There are no review copies yet.")}</p>
+                  )}
+                </>
+              )}
+            </section>
+          </div>
         </div>
       )}
     </WorkspaceShell>

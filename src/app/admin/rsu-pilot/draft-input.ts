@@ -8,11 +8,14 @@ const calendarDate = z.string().refine((value) => {
   return !Number.isNaN(date.valueOf()) && date.toISOString().slice(0, 10) === value;
 });
 
-export const pilotDraftInput = z.object({
+export const pilotDraftRevisionInput = z.object({
   tenantId: z.string().uuid(),
   revision: z.string().regex(/^(0|[1-9]\d{0,9})$/).transform(Number).pipe(
     z.number().int().min(0).max(2_147_483_647),
   ),
+});
+
+export const pilotDraftInput = pilotDraftRevisionInput.extend({
   title: z.string().trim().min(3).max(160).regex(/^[^\x00-\x1f\x7f]+$/),
   description: z.string().trim().max(1000),
   opensOn: z.union([z.literal(""), calendarDate]).transform((value) => value || null),

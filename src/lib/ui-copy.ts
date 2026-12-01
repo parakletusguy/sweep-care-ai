@@ -30,6 +30,32 @@ export const uiTranslations = {
   ],
   "Proposed closing date": ["Date de clôture proposée", "Fecha de cierre propuesta"],
   "Save pilot draft": ["Enregistrer le brouillon du pilote", "Guardar borrador del piloto"],
+  "Review copies": ["Copies pour examen", "Copias para revisión"],
+  "Review copies are unavailable.": ["Les copies pour examen sont indisponibles.", "Las copias para revisión no están disponibles."],
+  "Save a fixed copy of the campaign details for review.": [
+    "Enregistrez une copie fixe des détails de la campagne pour examen.",
+    "Guarda una copia fija de los detalles de la campaña para su revisión.",
+  ],
+  "Review copy saved.": ["Copie pour examen enregistrée.", "Copia para revisión guardada."],
+  "A review copy already exists for this revision.": [
+    "Une copie pour examen existe déjà pour cette révision.",
+    "Ya existe una copia para revisión de esta versión.",
+  ],
+  "The draft changed. Check the current revision before saving a review copy.": [
+    "Le brouillon a changé. Vérifiez la révision actuelle avant d’enregistrer une copie pour examen.",
+    "El borrador cambió. Consulta la versión actual antes de guardar una copia para revisión.",
+  ],
+  "The review copy could not be saved. Please try again.": [
+    "La copie pour examen n’a pas pu être enregistrée. Réessayez.",
+    "No se pudo guardar la copia para revisión. Inténtalo de nuevo.",
+  ],
+  "Save review copy": ["Enregistrer une copie pour examen", "Guardar copia para revisión"],
+  "Recent review copies": ["Copies récentes pour examen", "Copias recientes para revisión"],
+  Revision: ["Révision", "Versión"],
+  "Saved revision": ["Révision enregistrée", "Versión guardada"],
+  "Proposed collection window": ["Période de collecte proposée", "Periodo de recopilación propuesto"],
+  "This review copy is unavailable.": ["Cette copie pour examen est indisponible.", "Esta copia para revisión no está disponible."],
+  "There are no review copies yet.": ["Aucune copie pour examen pour le moment.", "Todavía no hay copias para revisión."],
   "Before publication": ["Avant la publication", "Antes de la publicación"],
   "This draft is for planning. The Vice-Chancellor approves publication after the required reviews.": [
     "Ce brouillon sert à la planification. Le vice-chancelier approuve la publication après les examens requis.",
