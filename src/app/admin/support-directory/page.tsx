@@ -1,5 +1,8 @@
 import { revalidatePath } from "next/cache";
+import Link from "next/link";
+import { redirect } from "next/navigation";
 import { z } from "zod";
+import { SupportListingDetails } from "@/components/support-listing-details";
 import { WorkspaceShell } from "@/components/workspace-shell";
 import { workspaceContext, requireRole } from "@/lib/workspace";
 import { serverLocale } from "@/lib/server-locale";
@@ -73,18 +76,78 @@ async function withdrawListing(form: FormData) {
   if (error) throw new Error("Unable to withdraw support listing.");
   revalidatePath("/admin/support-directory");
   revalidatePath("/support/directory");
+  revalidatePath("/support/public/[directoryId]", "page");
 }
 
-export default async function SupportDirectoryAdminPage({ searchParams }: { searchParams: Promise<{ tenant?: string }> }) {
+async function setPublicListing(form: FormData) {
+  "use server";
+  const parsed = z.object({
+    tenantId: z.string().uuid(),
+    listingId: z.string().uuid(),
+    operation: z.enum(["approve", "withdraw"]),
+    publicConfirmed: z.literal("on").optional(),
+  }).safeParse(Object.fromEntries(form));
+  if (!parsed.success || (parsed.data.operation === "approve" && !parsed.data.publicConfirmed)) {
+    throw new Error("Public display confirmation is required.");
+  }
+  const { tenantId, listingId, operation } = parsed.data;
+  const { supabase, membership } = await workspaceContext(tenantId);
+  requireRole(membership?.role, ["ORG_ADMIN"]);
+  const { data, error } = await supabase.rpc("sweep_set_support_listing_public", {
+    p_tenant: tenantId,
+    p_listing: listingId,
+    p_show: operation === "approve",
+  });
+  revalidatePath("/admin/support-directory");
+  revalidatePath("/support/public/[directoryId]", "page");
+  const status = !error && data === true ? operation : "unavailable";
+  redirect(`/admin/support-directory?tenant=${tenantId}&publicUpdate=${status}`);
+}
+
+export default async function SupportDirectoryAdminPage({ searchParams }: { searchParams: Promise<{ tenant?: string; publicUpdate?: string }> }) {
   const { locale, t } = await serverLocale();
-  const { tenant } = await searchParams;
+  const { tenant, publicUpdate } = await searchParams;
   const { supabase, membership } = await workspaceContext(tenant);
   if (!membership || !["ORG_ADMIN", "WELLBEING_PROFESSIONAL"].includes(membership.role))
     return <WorkspaceShell title={t("Support directory review")}><p className="panel">{t("Support-directory reviewer access is required.")}</p></WorkspaceShell>;
-  const { data, error } = await supabase.from("sweep_support_directory").select("*").eq("tenant_id", membership.tenant_id).order("created_at", { ascending: false });
+  const tenantId = membership.tenant_id;
+  const canApprovePublic = membership.role === "ORG_ADMIN";
+  const [{ data, error }, publicPage, approvals] = await Promise.all([
+    supabase.from("sweep_support_directory").select("*").eq("tenant_id", tenantId).order("created_at", { ascending: false }),
+    canApprovePublic
+      ? supabase.from("sweep_support_public_pages").select("public_id").eq("tenant_id", tenantId).maybeSingle()
+      : Promise.resolve({ data: null, error: null }),
+    canApprovePublic
+      ? supabase.from("sweep_support_public_approvals").select("listing_id").eq("tenant_id", tenantId).eq("is_public", true)
+      : Promise.resolve({ data: null, error: null }),
+  ]);
   if (error) throw new Error("Unable to load support listings.");
-  const today = new Date().toISOString().slice(0, 10);
+  const publicApprovals = new Set((approvals.data ?? []).map((item) => item.listing_id));
+  const publicControlsUnavailable = Boolean(publicPage.error || approvals.error);
+  const today = new Intl.DateTimeFormat("en-CA", {
+    timeZone: "Africa/Lagos", year: "numeric", month: "2-digit", day: "2-digit",
+  }).format(new Date());
   return <WorkspaceShell title={t("Support directory review")}>
+    {canApprovePublic && (
+      <section className="panel mb-6 space-y-2" aria-labelledby="public-support">
+        <h2 id="public-support" className="text-xl font-semibold">{t("Public support directory")}</h2>
+        {publicControlsUnavailable ? (
+          <p role="status">{t("Public directory controls are unavailable.")}</p>
+        ) : (
+          <>
+            <p className="muted">{t("The shared link shows only current listings approved for public display.")}</p>
+            {publicUpdate === "approve" && <p role="status">{t("Approved for public display.")}</p>}
+            {publicUpdate === "withdraw" && <p role="status">{t("Removed from the public directory.")}</p>}
+            {publicUpdate === "unavailable" && <p role="alert">{t("The public listing could not be updated.")}</p>}
+            {publicPage.data && (
+              <Link prefetch={false} className="inline-flex min-h-11 items-center text-teal-800 underline" href={`/support/public/${publicPage.data.public_id}`}>
+                {t("Open public directory")}
+              </Link>
+            )}
+          </>
+        )}
+      </section>
+    )}
     <div className="grid gap-6 lg:grid-cols-2">
       <form className="panel space-y-4" action={addListing}>
         <h2 className="text-xl font-semibold">{t("Add a verified service")}</h2>
@@ -113,11 +176,36 @@ export default async function SupportDirectoryAdminPage({ searchParams }: { sear
       <div className="space-y-4">
         {data?.map((entry) => {
           const current = entry.is_active && entry.last_verified_on <= today && entry.review_due_on >= today;
+          const isPublic = publicApprovals.has(entry.id);
           return <article className="panel" key={entry.id}>
             <div className="flex flex-wrap items-start justify-between gap-3"><h2 className="text-lg font-semibold">{entry.service_name}</h2><span className={current ? "text-sm text-teal-800" : "text-sm text-amber-900"}>{current ? t("Current review") : t("Expired or withdrawn")}</span></div>
             <p className="muted mt-2">{entry.service_type} · {entry.jurisdiction_code} · {t("Verified")} {new Date(`${entry.last_verified_on}T00:00:00`).toLocaleDateString(locale)} · {t("Review due")} {new Date(`${entry.review_due_on}T00:00:00`).toLocaleDateString(locale)}</p>
             <p className="mt-3 text-sm">{entry.coverage}</p><p className="mt-2 text-sm"><strong>{t("Eligibility")}:</strong> {entry.eligibility}</p><p className="mt-2 text-sm"><strong>{t("Hours")}:</strong> {entry.operating_hours}</p>
             {entry.is_active && <form action={withdrawListing} className="mt-4"><input type="hidden" name="tenantId" value={membership.tenant_id} /><input type="hidden" name="listingId" value={entry.id} /><button className="text-sm underline">{t("Withdraw listing")}</button></form>}
+            {canApprovePublic && !publicControlsUnavailable && (current || isPublic) && (
+              <form action={setPublicListing} className="mt-4 space-y-3 border-t pt-4">
+                <input type="hidden" name="tenantId" value={tenantId} />
+                <input type="hidden" name="listingId" value={entry.id} />
+                <input type="hidden" name="operation" value={isPublic ? "withdraw" : "approve"} />
+                {isPublic ? (
+                  <button className="min-h-11 text-sm text-teal-800 underline">{t("Remove from public directory")}</button>
+                ) : (
+                  <>
+                    <details>
+                      <summary className="min-h-11 cursor-pointer py-2 text-sm font-medium text-teal-800 underline">
+                        {t("Preview public listing details")}
+                      </summary>
+                      <SupportListingDetails entry={entry} t={t} />
+                    </details>
+                    <label className="flex min-h-11 items-start gap-3 text-sm">
+                      <input type="checkbox" name="publicConfirmed" required className="mt-1" />
+                      {t("The organization has approved these exact details for anyone with the directory link.")}
+                    </label>
+                    <button className="button">{t("Approve public display")}</button>
+                  </>
+                )}
+              </form>
+            )}
           </article>;
         })}
         {!data?.length && <p className="panel muted">{t("No verified support listings are recorded for this organization.")}</p>}

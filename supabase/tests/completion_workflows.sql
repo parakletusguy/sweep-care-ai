@@ -18,7 +18,7 @@ end $$;
 
 set local role authenticated;
 select set_config('request.jwt.claims',jsonb_build_object('sub',current_setting('sweep_test.admin'),'role','authenticated')::text,true);
-do $$declare v_campaign uuid;v_resource uuid;v_support uuid;v_refused boolean:=false;
+do $$declare v_campaign uuid;v_resource uuid;v_support uuid;v_public_directory uuid;v_refused boolean:=false;
 begin
   v_campaign:=public.sweep_publish_checkin(current_setting('sweep_test.tenant')::uuid,'Test instrument','Test only',
     '[{"id":"q1","label":"Question one","min":1,"max":5},{"id":"q2","label":"Question two","min":1,"max":5}]',
@@ -36,6 +36,21 @@ begin
   insert into public.sweep_support_directory(tenant_id,service_name,service_type,coverage,eligibility,operating_hours,contact_instructions,contact_url,languages,accessibility,cost_information,jurisdiction_code,source_url,last_verified_on,review_due_on)
     values(current_setting('sweep_test.tenant')::uuid,'Synthetic integration listing','INTERNAL','Integration cohort only','Test participant','Test hours','Use synthetic test route','https://example.invalid/contact',array['en'],'Test accessibility','Synthetic cost field','NG','https://example.invalid/source',current_date,current_date+30) returning id into v_support;
   perform set_config('sweep_test.support_listing',v_support::text,true);
+  if exists(select 1 from public.sweep_support_public_pages where tenant_id=current_setting('sweep_test.tenant')::uuid) then
+    raise exception 'FAIL: verifying a support listing automatically created a public directory';
+  end if;
+  if not public.sweep_set_support_listing_public(current_setting('sweep_test.tenant')::uuid, v_support, true) then
+    raise exception 'FAIL: administrator could not approve public display';
+  end if;
+  select public_id into v_public_directory from public.sweep_support_public_pages
+    where tenant_id=current_setting('sweep_test.tenant')::uuid;
+  perform set_config('sweep_test.public_directory',v_public_directory::text,true);
+  if exists(select 1 from public.sweep_read_public_support_directory(current_setting('sweep_test.tenant')::uuid)) or
+     not exists(select 1 from public.sweep_read_public_support_directory(v_public_directory) as listing
+       where service_name='Synthetic integration listing'
+         and not (to_jsonb(listing) ?| array['id','tenant_id','is_active','is_public'])) then
+    raise exception 'FAIL: public directory returned an unexpected projection';
+  end if;
   if (select count(*) from public.sweep_cases where tenant_id=current_setting('sweep_test.tenant')::uuid)<>0 then raise exception 'FAIL: administrator sees sensitive cases';end if;
   begin perform public.sweep_manage_member(current_setting('sweep_test.tenant')::uuid,auth.uid(),'PARTICIPANT',true);exception when others then v_refused:=true;end;
   if not v_refused then raise exception 'FAIL: last administrator demoted';end if;
@@ -93,6 +108,11 @@ do $$declare v_refused boolean:=false;v_result jsonb;v_column_denied boolean:=fa
 begin
   if exists(select 1 from public.sweep_rsu_pilot_drafts) then raise exception 'FAIL: participant can read pilot drafts'; end if;
   if exists(select 1 from public.sweep_rsu_pilot_review_copies) then raise exception 'FAIL: participant can read pilot review copies'; end if;
+  begin
+    perform public.sweep_set_support_listing_public(current_setting('sweep_test.tenant')::uuid, current_setting('sweep_test.support_listing')::uuid, true);
+    raise exception 'FAIL: participant could change public support approval';
+  exception when insufficient_privilege then null;
+  end;
   if not exists(select 1 from public.sweep_knowledge_resources where id=current_setting('sweep_test.resource')::uuid and query_variants @> array['trouble sleeping'] and audience @> array['PARTICIPANT']) then raise exception 'FAIL: participant cannot read approved guide metadata';end if;
   begin execute 'select approved_by from public.sweep_knowledge_resources limit 1';exception when insufficient_privilege then v_column_denied:=true;end;
   if not v_column_denied then raise exception 'FAIL: participant can read internal guide reviewer identity';end if;
@@ -126,6 +146,10 @@ select set_config('request.jwt.claims',jsonb_build_object('sub',current_setting(
 do $$begin
   if exists (select 1 from public.sweep_rsu_pilot_drafts) then raise exception 'FAIL: another tenant administrator can read a pilot draft'; end if;
   if exists (select 1 from public.sweep_rsu_pilot_review_copies) then raise exception 'FAIL: another tenant administrator can read a review copy'; end if;
+  if public.sweep_set_support_listing_public(current_setting('sweep_test.other')::uuid,
+    current_setting('sweep_test.support_listing')::uuid, true) then
+    raise exception 'FAIL: an administrator can publish a listing from another tenant';
+  end if;
   begin
     perform public.sweep_save_rsu_pilot_review_copy(current_setting('sweep_test.tenant')::uuid, 2);
     raise exception 'FAIL: another tenant administrator can save a review copy';
@@ -155,6 +179,9 @@ select set_config('request.jwt.claims',jsonb_build_object('sub',current_setting(
 do $$begin
   update public.sweep_support_directory set is_active=false where id=current_setting('sweep_test.support_listing')::uuid;
   if exists(select 1 from public.sweep_support_directory where id=current_setting('sweep_test.support_listing')::uuid and is_active) then raise exception 'FAIL: reviewer could not withdraw a support listing';end if;
+  if exists(select 1 from public.sweep_read_public_support_directory(current_setting('sweep_test.public_directory')::uuid)) then
+    raise exception 'FAIL: withdrawn member listing is still public';
+  end if;
 end $$;
 select set_config('request.jwt.claims',jsonb_build_object('sub',current_setting('sweep_test.participant'),'role','authenticated')::text,true);
 do $$begin
@@ -217,6 +244,15 @@ end $$;
 
 reset role;
 do $$declare v_blocked boolean:=false;begin
+  if has_schema_privilege('anon','private','usage') or
+     has_table_privilege('anon','public.sweep_support_directory','select') or
+     has_table_privilege('anon','public.sweep_support_public_approvals','select') or
+     not has_function_privilege('anon','public.sweep_read_public_support_directory(uuid)','execute') then
+    raise exception 'FAIL: public directory read privileges are not confined to the projection';
+  end if;
+  if not exists(select 1 from public.sweep_audit_events where action='SUPPORT_PUBLIC_APPROVED' and resource_id=current_setting('sweep_test.support_listing')) then
+    raise exception 'FAIL: missing public support approval audit event';
+  end if;
   if has_table_privilege('anon', 'public.sweep_rsu_pilot_drafts', 'select') then raise exception 'FAIL: anonymous callers have access to pilot drafts'; end if;
   if has_table_privilege('anon', 'public.sweep_rsu_pilot_review_copies', 'select') or
      has_function_privilege('anon', 'public.sweep_save_rsu_pilot_review_copy(uuid, integer)', 'execute') then

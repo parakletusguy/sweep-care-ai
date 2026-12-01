@@ -1,4 +1,5 @@
 import Link from "next/link";
+import { SupportListingDetails } from "@/components/support-listing-details";
 import { WorkspaceShell } from "@/components/workspace-shell";
 import { serverLocale } from "@/lib/server-locale";
 import { tenantName, workspaceContext } from "@/lib/workspace";
@@ -45,10 +46,8 @@ export default async function SupportDirectoryPage({ searchParams }: { searchPar
     <h2 className="mb-3 text-xl font-semibold">{tenantName(membership.sweep_tenants)}</h2>
     <p className="panel mb-5">{t("These organization-verified listings are informational. Opening a listing does not send a request or notify a responder. If you are in immediate danger, use your local emergency service.")}</p>
     <div className="grid gap-4 md:grid-cols-2">{listings.map((entry) => <article className="panel" key={entry.id}>
-      <h3 className="text-xl font-semibold">{entry.service_name}</h3><p className="muted mt-1">{entry.service_type} · {entry.jurisdiction_code} · {t("Languages")}: {entry.languages.join(", ")}</p>
-      <dl className="mt-4 space-y-3 text-sm"><div><dt className="font-semibold">{t("Coverage")}</dt><dd>{entry.coverage}</dd></div><div><dt className="font-semibold">{t("Eligibility")}</dt><dd>{entry.eligibility}</dd></div><div><dt className="font-semibold">{t("Hours and response expectations")}</dt><dd>{entry.operating_hours}</dd></div><div><dt className="font-semibold">{t("How to contact")}</dt><dd className="whitespace-pre-wrap">{entry.contact_instructions}</dd></div><div><dt className="font-semibold">{t("Accessibility")}</dt><dd>{entry.accessibility}</dd></div><div><dt className="font-semibold">{t("Cost")}</dt><dd>{entry.cost_information}</dd></div></dl>
-      <div className="mt-4 flex flex-wrap gap-4 text-sm">{entry.contact_url && <a className="underline" href={entry.contact_url} target="_blank" rel="noreferrer">{t("Contact service")}</a>}{entry.phone && <a className="underline" href={`tel:${entry.phone}`}>{entry.phone}</a>}{entry.email && <a className="underline" href={`mailto:${entry.email}`}>{entry.email}</a>}</div>
-      <p className="mt-4 text-xs text-slate-600">{t("Verified")} {entry.last_verified_on} · {t("Review due")} {entry.review_due_on} · <a className="underline" href={entry.source_url} target="_blank" rel="noreferrer">{t("Verification source")}</a></p>
+      <h3 className="text-xl font-semibold">{entry.service_name}</h3>
+      <SupportListingDetails entry={entry} t={t} />
     </article>)}{listings.length === 0 && <p className="panel muted">{t("No current verified listings are available for this organization yet. If you need support, seek options through a trusted local provider.")}</p>}</div>
   </WorkspaceShell>;
 }

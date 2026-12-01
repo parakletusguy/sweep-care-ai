@@ -78,6 +78,30 @@ export const uiTranslations = {
     "Revisar el directorio de apoyo de la organización",
   ],
   "Support directory": ["Annuaire de soutien", "Directorio de apoyo"],
+  "Public support directory": ["Annuaire public de soutien", "Directorio público de apoyo"],
+  "Public directory controls are unavailable.": [
+    "Les commandes de l’annuaire public sont indisponibles.",
+    "Los controles del directorio público no están disponibles.",
+  ],
+  "The support directory is temporarily unavailable.": [
+    "L’annuaire de soutien est temporairement indisponible.",
+    "El directorio de apoyo no está disponible temporalmente.",
+  ],
+  "The shared link shows only current listings approved for public display.": [
+    "Le lien partagé affiche uniquement les fiches à jour approuvées pour publication.",
+    "El enlace compartido muestra solo fichas vigentes aprobadas para el público.",
+  ],
+  "Approved for public display.": ["Publication approuvée.", "Publicación aprobada."],
+  "Removed from the public directory.": ["Retiré de l’annuaire public.", "Retirado del directorio público."],
+  "The public listing could not be updated.": ["Impossible de mettre à jour la fiche publique.", "No se pudo actualizar la ficha pública."],
+  "Open public directory": ["Ouvrir l’annuaire public", "Abrir directorio público"],
+  "Remove from public directory": ["Retirer de l’annuaire public", "Retirar del directorio público"],
+  "Preview public listing details": ["Prévisualiser la fiche publique", "Ver la ficha pública antes de publicarla"],
+  "The organization has approved these exact details for anyone with the directory link.": [
+    "L’organisation a approuvé ces informations pour toutes les personnes disposant du lien de l’annuaire.",
+    "La organización ha aprobado estos datos exactos para cualquier persona que tenga el enlace al directorio.",
+  ],
+  "Approve public display": ["Approuver la publication", "Aprobar publicación"],
   "Choose an organization to view its support directory.": [
     "Choisissez une organisation pour consulter son annuaire de soutien.",
     "Elija una organización para consultar su directorio de apoyo.",

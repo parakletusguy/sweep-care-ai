@@ -17,3 +17,5 @@ Source check completed 1 December 2026. These services are candidates for the di
 - Support and safeguarding lead approval of the exact public text and its availability claims.
 
 Use the listed institutional service directly. The survey and directory provide no monitored request channel. During rehearsal, verify each approved link from a fresh browser, then verify that withdrawal removes it from the directory. The public pilot view requires approval for public display in addition to verification for the signed-in directory.
+
+An organization administrator can record that approval in the directory review screen after checking the public preview. The first approved listing creates an organization directory link that works without an account. Removing public approval preserves the signed-in listing. Withdrawing the listing itself removes both views. The directory has its own shared reference and does not accept survey or attempt context.

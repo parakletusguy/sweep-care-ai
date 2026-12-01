@@ -1,5 +1,4 @@
-export type SupportDirectoryRecord = {
-  id: string;
+export type SupportDirectoryDetails = {
   service_name: string;
   service_type: "INTERNAL" | "EXTERNAL" | "COMMUNITY" | "EMERGENCY";
   coverage: string;
@@ -16,6 +15,10 @@ export type SupportDirectoryRecord = {
   source_url: string;
   last_verified_on: string;
   review_due_on: string;
+};
+
+export type SupportDirectoryRecord = SupportDirectoryDetails & {
+  id: string;
   is_active: boolean;
 };
 

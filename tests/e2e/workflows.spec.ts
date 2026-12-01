@@ -391,14 +391,20 @@ test("a reviewer can publish and withdraw a guide entry", async ({ browser }) =>
 });
 
 test("verified support stays with the selected organization and can be withdrawn", async ({ browser }) => {
+  test.setTimeout(45_000);
   const reviewerContext = await browser.newContext();
+  const administratorContext = await browser.newContext();
   const participantContext = await browser.newContext();
   const outsiderContext = await browser.newContext();
+  const guestContext = await browser.newContext();
   try {
     const reviewer = await reviewerContext.newPage();
+    const administrator = await administratorContext.newPage();
     const participant = await participantContext.newPage();
     const outsider = await outsiderContext.newPage();
+    const guest = await guestContext.newPage();
     await signIn(reviewer, "WELLBEING_PROFESSIONAL");
+    await signIn(administrator, "ORG_ADMIN");
     await signIn(participant, "DUAL_PARTICIPANT");
     await signIn(outsider, "OUTSIDER");
     await reviewer.goto(`/admin/support-directory?tenant=${tenant}`);
@@ -441,13 +447,44 @@ test("verified support stays with the selected organization and can be withdrawn
     await expect(outsider.getByText("An organization membership is required", { exact: false })).toBeVisible();
     await expect(outsider.getByRole("heading", { name: service })).toHaveCount(0);
 
+    await administrator.goto(`/admin/support-directory?tenant=${tenant}`);
+    const openPublic = administrator.getByRole("link", { name: "Open public directory" });
+    await expect(openPublic).toHaveCount(0);
+    const approvable = administrator.getByRole("article").filter({ hasText: service });
+    await expect(listing.getByRole("button", { name: "Approve public display" })).toHaveCount(0);
+    const approve = async () => {
+      await approvable.getByLabel("The organization has approved these exact details", { exact: false }).check();
+      await approvable.getByRole("button", { name: "Approve public display" }).click();
+      await expect(administrator.getByText("Approved for public display.", { exact: true })).toBeVisible();
+    };
+    await approve();
+    const publicPath = await openPublic.getAttribute("href");
+    expect(publicPath).toMatch(/^\/support\/public\/[0-9a-f-]+$/);
+    const publicResponse = await guest.goto(publicPath!);
+    expect(publicResponse?.headers()["referrer-policy"]).toBe("no-referrer");
+    expect(publicResponse?.headers()["set-cookie"]).toBeUndefined();
+    await expect(guest.getByRole("heading", { name: service })).toBeVisible();
+    await expect(guest.getByRole("link", { name: "Contact service" })).toHaveAttribute("href", "https://example.invalid/support");
+
+    await approvable.getByRole("button", { name: "Remove from public directory" }).click();
+    await expect(administrator.getByText("Removed from the public directory.")).toBeVisible();
+    await guest.reload();
+    await expect(guest.getByRole("heading", { name: service })).toHaveCount(0);
+    await participant.goto(`/support/directory?tenant=${tenant}`);
+    await expect(participant.getByRole("heading", { name: service })).toBeVisible();
+    await approve();
+
     await listing.getByRole("button", { name: "Withdraw listing" }).click();
     await expect(listing.getByText("Expired or withdrawn")).toBeVisible();
     await participant.goto(`/support/directory?tenant=${tenant}`);
     await expect(participant.getByText("No current verified listings", { exact: false })).toBeVisible();
     await expect(participant.getByRole("heading", { name: service })).toHaveCount(0);
+    await guest.reload();
+    await expect(guest.getByRole("heading", { name: service })).toHaveCount(0);
   } finally {
-    await Promise.all([reviewerContext.close(), participantContext.close(), outsiderContext.close()]);
+    await Promise.all([
+      reviewerContext.close(), administratorContext.close(), participantContext.close(), outsiderContext.close(), guestContext.close(),
+    ]);
   }
 });
 
