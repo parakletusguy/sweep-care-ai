@@ -314,7 +314,11 @@ test("an administrator can save a pilot draft without publishing a campaign", as
     await stale.close();
   }
 
-  await saveCopy.click();
+  await page.reload();
+  await Promise.all([
+    page.waitForURL((url) => url.searchParams.get("copy") === "saved" && url.searchParams.get("review") === "2"),
+    saveCopy.click(),
+  ]);
   await expect(page.getByRole("status")).toHaveText("Review copy saved.");
   await expect(page.getByRole("heading", { name: "Updated synthetic staff pilot" })).toBeVisible();
   await expect(readiness.getByRole("heading", { name: "Saved revision 2" })).toBeVisible();
