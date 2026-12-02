@@ -209,6 +209,8 @@ Use one database transaction for the open-campaign check, approval and version c
 
 The design review must establish whether the receipt, timestamps or provider metadata can link an attempt to an individual. The isolated database rehearsal must use separate connections and cover simultaneous same-key requests, conflicting data, closing during a submission, and failure between the receipt and answer inserts. Verify that only the intended roles can read either store and that receipt data never reaches the reporting or support paths.
 
+The [isolated retry rehearsal](../scripts/rsu-retry-rehearsal.mjs) runs in the local Supabase browser and database workflow. It checks actual lock contention with two connections, atomic rollback, campaign-scoped receipts, stale versions and the guest and authenticated database grants. Its synthetic schema is removed after the run. Production roles, key management, retention, and request telemetry remain open for review.
+
 ### Subgroup reporting release contract
 
 The first report design supports preapproved subgroups under 2B. Review a fixed set of outputs for each closed wave rather than giving report viewers unrestricted query access. Record the approved dimensions and category mappings before adding any subgroup field to the survey. Use broad category codes and offer an approved nonresponse option where appropriate. Keep the underlying rows outside the report access path.

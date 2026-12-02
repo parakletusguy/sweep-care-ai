@@ -1,6 +1,7 @@
 import { execFileSync, spawnSync } from "node:child_process";
 import { readFileSync } from "node:fs";
 import pg from "pg";
+import { rehearseRsuRetries } from "./rsu-retry-rehearsal.mjs";
 
 // No remote project, no linked flags, no production credentials. Local status
 // is captured privately; do not echo its service-role key to CI output.
@@ -54,6 +55,8 @@ try {
 } finally {
   await connection.end();
 }
+await rehearseRsuRetries(status.DB_URL);
+console.log("RSU retry receipt and campaign closure rehearsal passed on isolated local Supabase.");
 for (const args of [
   ["run", "build"],
   ["exec", "--", "playwright", "test"],
