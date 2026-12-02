@@ -34,7 +34,7 @@ Check an item when its evidence is verified. Items marked **In progress** are un
 - [x] Verify subgroup suppression, distinct valid bases for exposure and impact, and disclosure checks across the closed-wave candidate tables.
 - [x] Verify the private snapshot reader, independent privacy and methods decisions, audited access, and Vice-Chancellor sign-off in isolated Supabase. [Verified sign-off workflow](https://github.com/parakletusguy/sweep-care-ai/actions/runs/46898911811)
 - [x] Validate action drafts against a released finding and an eligible owner, including budget, target, milestones, and review date.
-- [x] Generate a report snapshot from synthetic closed-wave submissions and verify its saved totals, withheld cells, and reviewer-to-sponsor handoff in the browser. [Snapshot journey](https://github.com/parakletusguy/sweep-care-ai/actions/runs/46901684737)
+- [x] Generate a report snapshot from synthetic closed-wave submissions and verify its saved totals, withheld cells, and reviewer-to-sponsor handoff in the browser. [Snapshot journey](https://github.com/parakletusguy/sweep-care-ai/actions/runs/46904778849/attempts/2)
 - [ ] Connect the writer to the authorized closed-wave source, configure the approved reviewer assignments and report audience, and verify restricted distribution and retention.
 - [ ] Persist action plans linked to released findings. Record approvals, track milestones and budgets, and verify comparable follow-up outcomes.
 
@@ -42,7 +42,7 @@ Check an item when its evidence is verified. Items marked **In progress** are un
 
 - [x] Deploy the pilot administration foundation to Vercel and verify the initial production database migrations. [Production rollout record](./docs/RSU_PILOT_READINESS.md#pilot-administration-production-rollout) · [Live Vercel URL](https://sweep-care-ai.vercel.app)
 - [x] Verify the private readiness panel against a saved revision and current public support directory.
-- [ ] **In progress** Stabilize the browser test for saving a second pilot review copy and rerun the full isolated suite. The report snapshot journey passed in the same run. [Latest browser results](https://github.com/parakletusguy/sweep-care-ai/actions/runs/46901684737)
+- [x] Verify that saving a second pilot review copy opens the saved revision, preserves the first copy and rejects cross-origin and unauthorized submissions. The full isolated browser and database suite passed. [Verification run](https://github.com/parakletusguy/sweep-care-ai/actions/runs/46904778849/attempts/2)
 - [ ] Rehearse the complete survey on the intended host with synthetic data. Verify accessibility, privacy and retention, support navigation, reporting, monitoring, and pause and recovery procedures. [Release runbook](./docs/RSU_PILOT_READINESS.md)
 - [ ] **RSU decision** Obtain the signed readiness record and Vice-Chancellor authorization before opening the pilot to staff.
 
