@@ -2,6 +2,8 @@ import { test, expect, type Page } from "@playwright/test";
 import { createClient } from "@supabase/supabase-js";
 import { Client } from "pg";
 import { randomUUID } from "node:crypto";
+import { validateRsuSurveySubmission } from "../../src/domain/assessment/rsu-survey-submission";
+import { saveRsuWaveReportSnapshot } from "../../src/lib/rsu-pilot/report-snapshot-writer";
 
 const api = process.env.E2E_SUPABASE_URL ?? "";
 const db = process.env.E2E_DATABASE_URL ?? "";
@@ -762,14 +764,49 @@ test("only assigned reviewers can open an immutable RSU report snapshot", async 
     [organization, accounts.WELLBEING_PROFESSIONAL.id]);
   await database.query("insert into private.sweep_rsu_report_reviewers (tenant_id,user_id,review_role) values ($1,$2,'VICE_CHANCELLOR')",
     [organization, accounts.HR_MANAGER.id]);
-  await database.query("select private.sweep_save_rsu_report_candidate($1,$2,1,$3,'notice-1','instrument-2','policy-3',$4)",
-    [organization, snapshot, randomUUID(), JSON.stringify({
-      submissionCounts: [{ scope: "rsu", validSubmissions: 75 }, { scope: "faculty", facultyCode: "test-faculty", validSubmissions: null }],
-      metricCounts: [{ metricCode: "exposure", cells: [{ scope: "rsu", validSubmissions: 60 },
-        { scope: "faculty", facultyCode: "test-faculty", validSubmissions: null }] }],
-      metricDistributions: [{ metricCode: "exposure", categoryCodes: ["yes", "no"], cells: [{ scope: "rsu", counts: [30, 30] },
-        { scope: "faculty", facultyCode: "test-faculty", counts: null }] }],
-    })]);
+  const reportCampaign = randomUUID();
+  const questionnaire = {
+    noticeVersion: "notice-1", questionnaireVersion: "instrument-2",
+    items: [
+      { code: "faculty", optionCodes: ["test-faculty"], maxSelections: 1, required: false, allowedNonAnswers: [] },
+      { code: "exposure", optionCodes: ["yes", "no"], maxSelections: 1, required: false, allowedNonAnswers: [] },
+    ],
+  };
+  const wave = { tenantId: organization, campaignId: reportCampaign, reviewRevision: 1, state: "closed", questionnaire };
+  const records = Array.from({ length: 75 }, (_, index) => {
+    const answers = index < 60
+      ? [{ itemCode: "exposure", response: { status: "answered", optionCodes: [index < 30 ? "yes" : "no"] } }]
+      : index < 74 ? [{ itemCode: "faculty", response: { status: "answered", optionCodes: ["test-faculty"] } }] : [];
+    const validation = validateRsuSurveySubmission({
+      noticeVersion: questionnaire.noticeVersion, questionnaireVersion: questionnaire.questionnaireVersion,
+      consent: true, attemptKey: randomUUID(), answers,
+    }, questionnaire);
+    if (!validation.ok) throw new Error("Invalid synthetic report submission");
+    return { tenantId: organization, campaignId: reportCampaign, submission: validation.submission };
+  });
+  const policy = {
+    version: "policy-3", minimumValidSubmissions: 15, faculties: [{ code: "test-faculty", departmentCodes: [] }],
+    classificationItems: { faculty: "faculty" },
+    metrics: [{
+      code: "exposure", allOf: [{ itemCode: "exposure" }],
+      distribution: { itemCode: "exposure", categories: [
+        { code: "yes", optionCodes: ["yes"] }, { code: "no", optionCodes: ["no"] },
+      ] },
+    }],
+  };
+  const reference = { tenantId: organization, snapshotId: snapshot, reviewRevision: 1 };
+  const source = { wave, records, policy };
+  await expect(saveRsuWaveReportSnapshot(database, reference, {
+    ...source, records: [{ ...records[0], tenantId: otherTenant }],
+  })).rejects.toThrow("does not match the intended organization");
+  await expect(saveRsuWaveReportSnapshot(database, reference, {
+    ...source, wave: { ...wave, state: "open" },
+  })).rejects.toThrow("A closed campaign is required");
+  await expect(saveRsuWaveReportSnapshot(database, reference, source)).resolves.toBe("saved");
+  await expect(saveRsuWaveReportSnapshot(database, reference, source)).resolves.toBe("already_saved");
+  await expect(saveRsuWaveReportSnapshot(database, reference, {
+    ...source, policy: { ...policy, version: "policy-4" },
+  })).resolves.toBe("conflict");
 
   const reviewerContext = await browser.newContext();
   const otherContext = await browser.newContext();
@@ -794,6 +831,8 @@ test("only assigned reviewers can open an immutable RSU report snapshot", async 
     ]);
     expect(response?.headers()["cache-control"]).toContain("no-store");
     await expect(reviewer.getByRole("heading", { name: "Disclosure review required" })).toBeVisible();
+    await expect(reviewer.getByRole("table", { name: "Submission counts" }).getByRole("row", { name: "RSU-wide 75" })).toBeVisible();
+    await expect(reviewer.getByRole("table", { name: "Valid submissions · exposure" }).getByRole("row", { name: "RSU-wide 60" })).toBeVisible();
     const distribution = reviewer.getByRole("table", { name: "Response distribution · exposure" });
     await expect(distribution.getByRole("row", { name: "RSU-wide 30 30" })).toBeVisible();
     await expect(distribution.getByText("Withheld", { exact: true })).toBeVisible();

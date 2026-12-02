@@ -7,20 +7,20 @@ type MetricDistribution = {
   categories: readonly { code: string; optionCodes: readonly string[] }[];
 };
 
-type ReportPolicy = RsuReportCountPolicy & {
+export type RsuReportPolicy = RsuReportCountPolicy & {
   version: string;
   metrics: readonly { code: string; allOf: readonly RequiredAnswer[]; distribution?: MetricDistribution }[];
   classificationItems?: { faculty?: string; department?: string; staffCategory?: string };
 };
 
-type Wave = { campaignId: string; state: string; questionnaire: unknown };
-type WaveSubmission = { campaignId: string; submission: unknown };
+export type RsuReportWave = { campaignId: string; state: string; questionnaire: unknown };
+export type RsuReportSubmission = { campaignId: string; submission: unknown };
 
 /** Prepare counts from one closed campaign's accepted records and locked questionnaire. */
 export function prepareRsuWaveReportCandidate(
-  wave: Wave,
-  records: readonly WaveSubmission[],
-  policy: ReportPolicy,
+  wave: RsuReportWave,
+  records: readonly RsuReportSubmission[],
+  policy: RsuReportPolicy,
 ) {
   if (wave.state !== "closed" || !wave.campaignId) throw new Error("A closed campaign is required for review.");
   if (!policy.version || !Number.isSafeInteger(policy.minimumValidSubmissions) || policy.minimumValidSubmissions < 15) {
