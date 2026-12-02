@@ -190,6 +190,8 @@ This is a candidate interface for privacy and engineering review. It follows the
 
 Use a random attempt key for one in-memory attempt and keep it out of URLs, logs and reports. Review a campaign-scoped receipt with protected request comparison material and no identity foreign keys. The privacy owner must approve any retry retention, collection timestamp granularity and deletion schedule. Prefer the least precise timestamps that meet the verified retention and reporting needs. A separate host review must verify cookies, real request logging, proxy metadata and monitoring retention before the partner can approve the public notice.
 
+The [structured answer validator](../src/domain/assessment/rsu-survey-submission.ts) checks decoded requests against the notice and questionnaire versions selected by the server. It requires explicit consent and a version-four attempt key. The questionnaire defines choice codes, selection limits, explicit nonanswers and conditions for follow-up items. An omitted optional answer remains absent. The validator orders accepted items and choices by the questionnaire and returns the attempt key separately from the answer data. The intake handler still needs a request size limit, a trusted source for the approved questionnaire and notice, and a write operation that rechecks version and campaign state atomically.
+
 The [hosting metadata baseline and rehearsal](./RSU_PILOT_READINESS.md#hosting-metadata-review-for-the-shared-link) records the observed Vercel, Supabase and guest-route boundaries and the evidence still needed for the survey candidate.
 
 ### Subgroup reporting release contract
