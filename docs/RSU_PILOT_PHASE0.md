@@ -246,6 +246,10 @@ The [action draft validation](../src/domain/programme/rsu-action-draft.ts) requi
 
 The service creates a draft for review. The eventual database workflow must establish the release and eligible ownership, preserve the report reference, record the sponsor decision, and track milestones and approved follow-up measurements.
 
+The [follow-up outcome validator](../src/domain/programme/rsu-action-outcome.ts) compares two released findings for a completed action in the same organization. The baseline closes before action delivery, and follow-up opens on a later calendar date than completion. The campaigns use the same versions of the population definition, questionnaire, report policy and measure, with the same measurement unit. A methods and disclosure review must cover the exact action and pair of findings. The validator takes these records from an authorized server read and returns each wave's valid submission base, the recorded target and the observed difference. For a measure expressed as a percentage, the difference is in percentage points. Staff participation and other circumstances can vary between waves.
+
+The [synthetic outcome tests](../tests/rsu-action-outcome.test.ts) verify accepted comparisons and rejection of overlapping windows, mismatched versions, unapproved pairs and withheld or out-of-organization findings. The institutional workflow still needs to schedule approved follow-up windows, persist action delivery and joint reviews, and restrict access to outcomes to the approved report audience.
+
 ## Pilot verification matrix
 
 | Requirement | Evidence required before launch |

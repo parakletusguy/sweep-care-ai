@@ -14,7 +14,7 @@ const proposalSchema = z.object({
   reviewOn: calendarDate,
 }).strict();
 
-const findingSchema = z.object({
+export const rsuReleasedFindingSchema = z.object({
   state: z.literal("RELEASED"),
   tenantId: uuid,
   reportReleaseId: nonempty,
@@ -36,7 +36,7 @@ const ownerSchema = z.object({ tenantId: uuid, userId: uuid, isActive: z.literal
 type ActionDraft = z.infer<typeof proposalSchema> & {
   state: "DRAFT";
   tenantId: string;
-  finding: z.infer<typeof findingSchema>;
+  finding: z.infer<typeof rsuReleasedFindingSchema>;
 };
 
 type DraftResult =
@@ -50,7 +50,7 @@ export function prepareRsuActionDraft(input: unknown, context: {
   eligibleOwner: unknown;
 }): DraftResult {
   const tenant = uuid.safeParse(context.tenantId);
-  const finding = findingSchema.safeParse(context.releasedFinding);
+  const finding = rsuReleasedFindingSchema.safeParse(context.releasedFinding);
   if (!tenant.success || !finding.success || finding.data.tenantId !== tenant.data) {
     return { ok: false, reason: "finding_unavailable" };
   }
