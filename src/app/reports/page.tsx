@@ -35,13 +35,13 @@ export default async function ReportsPage({ searchParams }: { searchParams: Prom
       </section>
       {memberships.length > 1 && (
         <form method="get" className="panel mt-5 max-w-2xl space-y-3">
-          <label className="block font-medium">
-            {t("Organization")}
-            <select className="field" name="tenant" required defaultValue={selected?.tenant_id ?? ""}>
+          <div>
+            <label htmlFor="report-organization" className="block font-medium">{t("Organization")}</label>
+            <select id="report-organization" className="field" name="tenant" required defaultValue={selected?.tenant_id ?? ""}>
               <option value="" disabled>{t("Choose an organization")}</option>
               {memberships.map((item) => <option key={item.tenant_id} value={item.tenant_id}>{tenantName(item.sweep_tenants)}</option>)}
             </select>
-          </label>
+          </div>
           <button className="button">{t("View report review copies")}</button>
         </form>
       )}

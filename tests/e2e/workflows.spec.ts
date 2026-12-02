@@ -771,15 +771,22 @@ test("only assigned reviewers can open an immutable RSU report snapshot", async 
   const otherContext = await browser.newContext();
   try {
     const reviewer = await reviewerContext.newPage();
+    reviewer.setDefaultTimeout(10_000);
+    reviewer.setDefaultNavigationTimeout(15_000);
     await reviewer.setViewportSize({ width: 390, height: 844 });
     await signIn(reviewer, "WELLBEING_PROFESSIONAL");
     await reviewer.goto("/reports");
-    await reviewer.getByLabel("Organization", { exact: true }).selectOption(organization);
+    const organizationSelect = reviewer.getByRole("combobox", { name: "Organization", exact: true });
+    await expect(organizationSelect.getByRole("option", { name: "RSU report test organization" })).toHaveAttribute("value", organization);
+    await organizationSelect.selectOption(organization);
     await reviewer.getByRole("button", { name: "View report review copies" }).click();
     const recent = reviewer.getByRole("region", { name: "Recent report review copies" });
     const reportLink = recent.getByRole("link", { name: /Saved revision 1/ });
     await expect(reportLink).toHaveAttribute("href", reportPath);
-    const response = await reviewer.goto(reportPath);
+    const [response] = await Promise.all([
+      reviewer.waitForResponse((reply) => new URL(reply.url()).pathname === `/reports/rsu/${snapshot}` && reply.request().isNavigationRequest()),
+      reportLink.click(),
+    ]);
     expect(response?.headers()["cache-control"]).toContain("no-store");
     await expect(reviewer.getByRole("heading", { name: "Disclosure review required" })).toBeVisible();
     const distribution = reviewer.getByRole("table", { name: "Response distribution · exposure" });
@@ -788,6 +795,8 @@ test("only assigned reviewers can open an immutable RSU report snapshot", async 
     expect(await reviewer.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth)).toBe(true);
 
     const other = await otherContext.newPage();
+    other.setDefaultTimeout(10_000);
+    other.setDefaultNavigationTimeout(15_000);
     await other.goto(reportPath);
     await expect(other).toHaveURL(/\/login$/);
     await signIn(other, "ORG_ADMIN");
