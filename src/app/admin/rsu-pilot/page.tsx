@@ -227,6 +227,12 @@ export default async function RsuPilotDraftPage({
                           </div>
                         </dl>
                       </section>
+                      <Link
+                        href={`/admin/rsu-pilot/preview?tenant=${tenantId}&revision=${reviewCopy.revision}`}
+                        className="mt-4 inline-flex min-h-11 items-center text-teal-800 underline"
+                      >
+                        {t("Open participant rehearsal")}
+                      </Link>
                     </article>
                   ) : review !== undefined ? (
                     <p>{t("This review copy is unavailable.")}</p>

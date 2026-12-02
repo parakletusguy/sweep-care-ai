@@ -3,6 +3,29 @@ import type { Locale } from "./locale";
 /** Reviewed interface copy only. Assessment questions and source excerpts are
  * intentionally excluded: translating them does not validate an instrument. */
 export const uiTranslations = {
+  "Open participant rehearsal": ["Ouvrir la simulation du parcours", "Abrir el ensayo para participantes"],
+  "Back to review copy": ["Retour à la copie pour examen", "Volver a la copia para revisión"],
+  "Participant rehearsal": ["Simulation du parcours participant", "Ensayo para participantes"],
+  "This preview shows a saved revision. Your choices here are for rehearsal only.": [
+    "Cet aperçu présente une révision enregistrée. Vos choix servent uniquement à la simulation.",
+    "Esta vista muestra una versión guardada. Tus elecciones solo sirven para el ensayo.",
+  ],
+  "Proposed anonymous survey": ["Enquête anonyme proposée", "Encuesta anónima propuesta"],
+  "Before you choose": ["Avant de choisir", "Antes de elegir"],
+  "Consent step complete": ["Étape du consentement terminée", "Paso de consentimiento completado"],
+  "You chose not to take part": ["Vous avez choisi de ne pas participer", "Elegiste no participar"],
+  "Save both the eligibility wording and privacy notice to rehearse consent.": [
+    "Enregistrez les conditions d’admissibilité et l’avis de confidentialité pour simuler le consentement.",
+    "Guarda los requisitos de participación y el aviso de privacidad para ensayar el consentimiento.",
+  ],
+  "I agree to take part": ["J’accepte de participer", "Acepto participar"],
+  "I do not want to take part": ["Je ne souhaite pas participer", "No quiero participar"],
+  "The approved questionnaire would open here.": ["Le questionnaire approuvé s’ouvrirait ici.", "El cuestionario aprobado se abriría aquí."],
+  "The survey ends here when a participant declines.": [
+    "L’enquête s’arrête ici si la personne refuse de participer.",
+    "La encuesta termina aquí si la persona decide no participar.",
+  ],
+  "Return to the notice": ["Revenir à l’avis", "Volver al aviso"],
   "Participant information": ["Informations pour les participants", "Información para participantes"],
   "Who can take part?": ["Qui peut participer ?", "¿Quién puede participar?"],
   "Draft privacy notice": ["Projet d’avis de confidentialité", "Borrador del aviso de privacidad"],

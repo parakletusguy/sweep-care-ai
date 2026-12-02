@@ -75,6 +75,8 @@ The user approved these recommendations on 1 December 2026 for implementation. T
 5. Show private session feedback and interpretation limitations. Do not show personal history or imply monitoring.
 6. Let the participant open the verified directory and choose whether to contact a service directly.
 
+In the administration workspace, **Open participant rehearsal** shows the title, eligibility and privacy notice from an exact review copy. Administrators can try the consent and decline choices with keyboard focus moving to each outcome. The rehearsal keeps the current choice in memory and resets on reload. A copy with missing wording blocks practice consent. The questionnaire and live consent event will use the approved participant flow.
+
 ### Draft participant notice for RSU review
 
 The sponsor and privacy owner can use this wording to prepare the review copy. Resolve the bracketed fields and check the claims against the implemented intake, provider telemetry, data access and deletion procedures before approving it.

@@ -314,6 +314,39 @@ test("an administrator can save a pilot draft without publishing a campaign", as
   await expect(noticePreview.getByText("First draft notice for rehearsal.", { exact: true })).toBeVisible();
   await expect(noticePreview.getByText("Synthetic eligible staff", { exact: true })).toBeVisible();
   await expect(draftNotice).toHaveValue("Second draft notice for rehearsal.");
+
+  await page.getByRole("link", { name: "Open participant rehearsal" }).click();
+  await expect(page).toHaveURL(/\/admin\/rsu-pilot\/preview\?.*revision=1$/);
+  await expect(page.getByRole("heading", { name: "Synthetic RSU staff pilot" })).toBeVisible();
+  await expect(page.getByText("First draft notice for rehearsal.", { exact: true })).toBeVisible();
+  await expect(page.getByText("Second draft notice for rehearsal.", { exact: true })).toHaveCount(0);
+  const writes: string[] = [];
+  page.on("request", (request) => {
+    if (!["GET", "HEAD", "OPTIONS"].includes(request.method())) writes.push(request.method());
+  });
+  await page.getByRole("button", { name: "I do not want to take part" }).click();
+  await expect(page.getByRole("heading", { name: "You chose not to take part" })).toBeFocused();
+  await page.getByRole("button", { name: "Return to the notice" }).click();
+  await expect(page.getByRole("heading", { name: "Before you choose" })).toBeFocused();
+  await page.getByRole("button", { name: "I agree to take part" }).click();
+  await expect(page.getByRole("heading", { name: "Consent step complete" })).toBeFocused();
+  expect(writes).toEqual([]);
+  await page.reload();
+  await expect(page.getByRole("heading", { name: "Before you choose" })).toBeVisible();
+
+  const otherContext = await page.context().browser()!.newContext();
+  try {
+    const other = await otherContext.newPage();
+    const rehearsalUrl = page.url();
+    await other.goto(rehearsalUrl);
+    await expect(other).toHaveURL(/\/login$/);
+    await signIn(other, "OUTSIDER");
+    await other.goto(rehearsalUrl);
+    await expect(other.getByRole("heading", { name: "This review copy is unavailable." })).toBeVisible();
+    await expect(other.getByText("First draft notice for rehearsal.", { exact: true })).toHaveCount(0);
+  } finally {
+    await otherContext.close();
+  }
   await expect(title).toHaveValue("Updated synthetic staff pilot");
 
   const published = await database.query(
