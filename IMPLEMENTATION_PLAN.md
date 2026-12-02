@@ -4,6 +4,53 @@
 - **Purpose:** Assess the repository against the pilot specification and define the remaining design and build work.
 - **Pilot scope:** Proposed anonymous adult staff wellbeing pilot at Rivers State University (RSU).
 
+## Goal checklist
+
+Check an item when its evidence is verified. Items marked **In progress** are under implementation or verification. Items marked **RSU decision** need institutional input before the dependent work can be released. Update this checklist after each build increment.
+
+### Phase 0 · Decisions and service design
+
+- [x] Record the selected build settings for the shared anonymous link, directory-only support, subgroup reporting, the 15-submission minimum, and proposed collection and retention windows. [Decision register](./docs/RSU_PILOT_PHASE0.md#decision-register)
+- [x] Assemble the faculty and department list from RSU's website and identify discrepancies for confirmation. [Faculty and department list](./docs/RSU_FACULTY_DEPARTMENT_LIST.md)
+- [ ] **RSU decision** Confirm eligible staff, faculty and department mappings, staff classifications, collection dates, and the named institutional reviewers and approver.
+- [ ] **RSU decision** Approve the exact English WHO-5 wording, rights and attribution, scoring and missingness rules, and feedback. Approve the separate workplace stressor questions.
+- [ ] **RSU decision** Confirm the survey host, privacy notice, telemetry and backup retention, deletion evidence, and the authorized report audience. [Hosting metadata review](./docs/RSU_PILOT_READINESS.md#hosting-metadata-review-for-the-shared-link)
+
+### Phase 1 · Anonymous campaign and assessment
+
+- [x] Verify administrator drafts, immutable review copies, and a consent and decline rehearsal tied to the selected revision.
+- [x] Verify structured answer validation and rehearse atomic retry, conflict, rollback, and closure behavior in isolated PostgreSQL. [Intake and retry design](./docs/RSU_PILOT_PHASE0.md#shared-link-survey-implementation-contract)
+- [ ] Build the approved campaign publication and closure controls, shared participant route, and isolated answer and retry storage.
+- [ ] Connect the approved questionnaire and stressor bank, deterministic scoring, and session-only feedback. Verify decline, skip, retry, and closure on the intended host.
+
+### Phase 2 · Support directory and Wellbeing Guide
+
+- [x] Verify member and guest directory access, public listing approval and withdrawal, and the support link in the participant rehearsal.
+- [ ] **RSU decision** Verify service contacts, hours, eligibility, and accessibility, then approve the exact public listings. [Directory review](./docs/RSU_SUPPORT_DIRECTORY_REVIEW.md)
+- [ ] Review, add, and test the RSU starter Guide content and citations, including unavailable and withdrawn sources.
+
+### Phase 3 · Protected reporting and action planning
+
+- [x] Verify subgroup suppression, distinct valid bases for exposure and impact, and disclosure checks across the closed-wave candidate tables.
+- [x] Verify the private snapshot reader, independent privacy and methods decisions, audited access, and Vice-Chancellor sign-off in isolated Supabase. [Verified sign-off workflow](https://github.com/parakletusguy/sweep-care-ai/actions/runs/46898911811)
+- [x] Validate action drafts against a released finding and an eligible owner, including budget, target, milestones, and review date.
+- [x] Generate a report snapshot from synthetic closed-wave submissions and verify its saved totals, withheld cells, and reviewer-to-sponsor handoff in the browser. [Snapshot journey](https://github.com/parakletusguy/sweep-care-ai/actions/runs/46901684737)
+- [ ] Connect the writer to the authorized closed-wave source, configure the approved reviewer assignments and report audience, and verify restricted distribution and retention.
+- [ ] Persist action plans linked to released findings. Record approvals, track milestones and budgets, and verify comparable follow-up outcomes.
+
+### Phase 4 · Pilot readiness and release
+
+- [x] Deploy the pilot administration foundation to Vercel and verify the initial production database migrations. [Production rollout record](./docs/RSU_PILOT_READINESS.md#pilot-administration-production-rollout) · [Live Vercel URL](https://sweep-care-ai.vercel.app)
+- [x] Verify the private readiness panel against a saved revision and current public support directory.
+- [ ] **In progress** Stabilize the browser test for saving a second pilot review copy and rerun the full isolated suite. The report snapshot journey passed in the same run. [Latest browser results](https://github.com/parakletusguy/sweep-care-ai/actions/runs/46901684737)
+- [ ] Rehearse the complete survey on the intended host with synthetic data. Verify accessibility, privacy and retention, support navigation, reporting, monitoring, and pause and recovery procedures. [Release runbook](./docs/RSU_PILOT_READINESS.md)
+- [ ] **RSU decision** Obtain the signed readiness record and Vice-Chancellor authorization before opening the pilot to staff.
+
+### Later releases
+
+- [ ] Phase 5 · Multi-sector expansion. Confirm the access, consent, safeguarding, and content rules for each audience. [Phase 5 plan](#phase-5--multi-sector-expansion)
+- [ ] Phase 6 · National survey and publication. Approve the statistical and fieldwork protocol before building offline collection, reproducible estimates, and publication controls. [Phase 6 plan](#phase-6--national-survey-and-publication-workflows)
+
 ## Executive summary
 
 The repository is a working, deployed foundation for authenticated adult check-ins, tenant-scoped workflows, professional support cases, trainer sessions and reviewed-resource navigation. It is not yet the anonymous RSU staff-pilot product described in the developer specification. The largest gaps are anonymity-preserving campaign delivery, privacy-safe population reporting, the RSU instrument and stressor bank, a launch-ready support directory and response operation, programme action tracking, and a pilot-specific administrator and participant experience.
