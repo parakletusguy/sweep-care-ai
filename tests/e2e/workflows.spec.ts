@@ -743,3 +743,67 @@ test("signed-out protected routes and APIs fail closed", async ({ page }) => {
   });
   expect(result.status()).toBe(401);
 });
+
+test("only assigned reviewers can open an immutable RSU report snapshot", async ({ browser }) => {
+  const organization = randomUUID();
+  const snapshot = randomUUID();
+  const reportPath = `/reports/rsu/${snapshot}?tenant=${organization}`;
+  await database.query(
+    "insert into public.sweep_tenants(id,slug,name,sector) values($1,$2,'RSU report test organization','corporate')",
+    [organization, `report-${run}`],
+  );
+  await database.query("insert into public.sweep_memberships(tenant_id,user_id,role) values ($1,$2,'WELLBEING_PROFESSIONAL'),($1,$3,'ORG_ADMIN')",
+    [organization, accounts.WELLBEING_PROFESSIONAL.id, accounts.ORG_ADMIN.id]);
+  await database.query("insert into public.sweep_rsu_pilot_drafts (tenant_id,title) values ($1,'Report review fixture')", [organization]);
+  await database.query("insert into public.sweep_rsu_pilot_review_copies (tenant_id,revision,title,description) values ($1,1,'Report review fixture','')", [organization]);
+  await database.query("insert into private.sweep_rsu_report_reviewers (tenant_id,user_id) values ($1,$2)",
+    [organization, accounts.WELLBEING_PROFESSIONAL.id]);
+  await database.query("select private.sweep_save_rsu_report_candidate($1,$2,1,$3,'notice-1','instrument-2','policy-3',$4)",
+    [organization, snapshot, randomUUID(), JSON.stringify({
+      submissionCounts: [{ scope: "rsu", validSubmissions: 75 }, { scope: "faculty", facultyCode: "test-faculty", validSubmissions: null }],
+      metricCounts: [{ metricCode: "exposure", cells: [{ scope: "rsu", validSubmissions: 60 },
+        { scope: "faculty", facultyCode: "test-faculty", validSubmissions: null }] }],
+      metricDistributions: [{ metricCode: "exposure", categoryCodes: ["yes", "no"], cells: [{ scope: "rsu", counts: [30, 30] },
+        { scope: "faculty", facultyCode: "test-faculty", counts: null }] }],
+    })]);
+
+  const reviewerContext = await browser.newContext();
+  const otherContext = await browser.newContext();
+  try {
+    const reviewer = await reviewerContext.newPage();
+    await reviewer.setViewportSize({ width: 390, height: 844 });
+    await signIn(reviewer, "WELLBEING_PROFESSIONAL");
+    await reviewer.goto("/reports");
+    await reviewer.getByLabel("Organization", { exact: true }).selectOption(organization);
+    await reviewer.getByRole("button", { name: "View report review copies" }).click();
+    const recent = reviewer.getByRole("region", { name: "Recent report review copies" });
+    const reportLink = recent.getByRole("link", { name: /Saved revision 1/ });
+    await expect(reportLink).toHaveAttribute("href", reportPath);
+    const response = await reviewer.goto(reportPath);
+    expect(response?.headers()["cache-control"]).toContain("no-store");
+    await expect(reviewer.getByRole("heading", { name: "Disclosure review required" })).toBeVisible();
+    const distribution = reviewer.getByRole("table", { name: "Response distribution · exposure" });
+    await expect(distribution.getByRole("row", { name: "RSU-wide 30 30" })).toBeVisible();
+    await expect(distribution.getByText("Withheld", { exact: true })).toBeVisible();
+    expect(await reviewer.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth)).toBe(true);
+
+    const other = await otherContext.newPage();
+    await other.goto(reportPath);
+    await expect(other).toHaveURL(/\/login$/);
+    await signIn(other, "ORG_ADMIN");
+    await other.goto(`/reports?tenant=${organization}`);
+    await expect(other.getByRole("region", { name: "Recent report review copies" })).toHaveCount(0);
+    await other.goto(reportPath);
+    await expect(other.getByText("This report review copy is unavailable.")).toBeVisible();
+    await expect(other.getByRole("table")).toHaveCount(0);
+
+    await database.query("delete from private.sweep_rsu_report_reviewers where tenant_id = $1", [organization]);
+    await reviewer.reload();
+    await expect(reviewer.getByText("This report review copy is unavailable.")).toBeVisible();
+    const audit = await database.query("select actor_id, details from public.sweep_audit_events where tenant_id = $1 and resource_id = $2 and action = 'RSU_REPORT_CANDIDATE_READ'",
+      [organization, snapshot]);
+    expect(audit.rows).toEqual([{ actor_id: accounts.WELLBEING_PROFESSIONAL.id, details: {} }]);
+  } finally {
+    await Promise.all([reviewerContext.close(), otherContext.close()]);
+  }
+});
