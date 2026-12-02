@@ -261,7 +261,7 @@ test("administrator publishes a reviewed custom assessment through the interface
   expect(saved.rowCount).toBe(1);
 });
 
-test("an administrator can save a pilot draft without publishing a campaign", async ({ page, context }) => {
+test("an administrator can save a pilot draft without publishing a campaign", async ({ page, context, browser }) => {
   await signIn(page, "ORG_ADMIN");
   await page.goto(`/admin?tenant=${tenant}`);
   await page.getByRole("link", { name: "RSU staff pilot draft" }).click();
@@ -334,7 +334,7 @@ test("an administrator can save a pilot draft without publishing a campaign", as
   await page.reload();
   await expect(page.getByRole("heading", { name: "Before you choose" })).toBeVisible();
 
-  const otherContext = await page.context().browser()!.newContext();
+  const otherContext = await browser.newContext();
   try {
     const other = await otherContext.newPage();
     const rehearsalUrl = page.url();
@@ -347,6 +347,8 @@ test("an administrator can save a pilot draft without publishing a campaign", as
   } finally {
     await otherContext.close();
   }
+  await page.getByRole("link", { name: "Back to review copy" }).click();
+  await expect(noticePreview.getByText("First draft notice for rehearsal.", { exact: true })).toBeVisible();
   await expect(title).toHaveValue("Updated synthetic staff pilot");
 
   const published = await database.query(

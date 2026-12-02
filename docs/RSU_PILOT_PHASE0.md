@@ -64,6 +64,19 @@ The user approved these recommendations on 1 December 2026 for implementation. T
 | Collection | Open for 14 calendar days in West Africa Time after the VC approves the release, using one shared link and a general reminder at the midpoint. RSU selects the actual dates. |
 | Retention | Retain raw anonymous answers for up to 90 days after campaign closure for verification and corrections. Retain the approved disclosure-reviewed aggregates for 12 months for follow-up review. Verify deletion timing, backup expiry and telemetry retention before publishing the notice. |
 
+### WHO-5 instrument review handoff
+
+**Candidate for D-06:** WHO/UCN/MSD/MHE/2024.1, official English edition, published 2 October 2024. The instrument uses five items about the prior two weeks and six ordered response options scored 0–5. The official instructions sum all five values and multiply the total by four for a 0–100 score. The source includes interpretation commentary. The pilot's feedback wording and handling of incomplete records need their own approval. [WHO publication](https://www.who.int/publications/m/item/who-ucn-msd-mhe-2024.01) · [Official English edition and scoring instructions](https://cdn.who.int/media/docs/default-source/mental-health/who-5_english-original4da539d6ed4b49389e3afe47cda2326a.pdf?download=true)
+
+| Reviewer | Decision or evidence to return |
+| --- | --- |
+| Appointed instrument reviewer | Confirm suitability for eligible adult RSU staff and approve the exact English wording, option labels, ordering and recall period against the official edition. Identify the source reference that the approved configuration will use. |
+| Methods reviewer | Confirm how incomplete or declined items affect eligibility for a score and for each aggregate metric. Proposed treatment for review is to calculate the published score only when all five answers are valid and to count incomplete instruments separately. Treat a valid response value of zero as an answer. Define how the WHO-5 score and separate workplace stressor measures can be compared across waves. |
+| Wellbeing and privacy reviewers | Approve the exact private feedback, support directory wording, access to submitted rows and the notice that describes it. The approved pilot calls for non-diagnostic feedback and a support directory without automated triage. |
+| Platform product owner or appointed rights reviewer | Record whether the intended hosted pilot fits the edition's CC BY-NC-SA 3.0 IGO terms, whether separate permission is needed, and the attribution approved for the interface. WHO provides a route for commercial use and rights enquiries. [WHO rights and licensing](https://www.who.int/copyright) |
+
+For scoring verification after approval, compare complete input vectors against the official formula. Five zeros produce 0, five fives produce 100, and values of 0, 1, 2, 3 and 4 produce 40 on the percentage scale. Check skipped items against the approved missingness decision. Confirm that workplace stressor responses never enter the WHO-5 sum.
+
 ## UX design outline
 
 ### Participant journey
