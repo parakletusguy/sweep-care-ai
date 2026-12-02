@@ -90,6 +90,7 @@ export default async function RsuPilotPreview({
             key={`${tenant}-${revision}`}
             eligibility={copy.eligibility_text}
             notice={copy.privacy_notice}
+            revision={parsed.data.revision}
           />
         </>
       ) : (

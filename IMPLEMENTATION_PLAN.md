@@ -20,6 +20,7 @@ Check an item when its evidence is verified. Items marked **In progress** are un
 
 - [x] Verify administrator drafts, immutable review copies, and a consent and decline rehearsal tied to the selected revision.
 - [x] Verify structured answer validation and rehearse atomic retry, conflict, rollback, and closure behavior in isolated PostgreSQL. [Intake and retry design](./docs/RSU_PILOT_PHASE0.md#shared-link-survey-implementation-contract)
+- [ ] **In progress** Verify the private practice questionnaire and feedback in the browser, including conditional questions, skipping, reset and support navigation without survey data. [Rehearsal design](./docs/RSU_PILOT_PHASE0.md#shared-link-survey-implementation-contract)
 - [ ] Build the approved campaign publication and closure controls, shared participant route, and isolated answer and retry storage.
 - [ ] Connect the approved questionnaire and stressor bank, deterministic scoring, and session-only feedback. Verify decline, skip, retry, and closure on the intended host.
 

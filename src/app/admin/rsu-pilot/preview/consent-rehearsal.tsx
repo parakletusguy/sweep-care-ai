@@ -2,15 +2,18 @@
 
 import { useEffect, useRef, useState } from "react";
 import { useUiText } from "@/components/locale-context";
+import { QuestionRehearsal } from "./question-rehearsal";
 
-type Step = "notice" | "continue" | "decline";
+type Step = "notice" | "questions" | "decline";
 
 export function ConsentRehearsal({
   eligibility,
   notice,
+  revision,
 }: {
   eligibility: string;
   notice: string;
+  revision: number;
 }) {
   const { t } = useUiText();
   const [step, setStep] = useState<Step>("notice");
@@ -24,6 +27,10 @@ export function ConsentRehearsal({
     heading.current?.focus();
   }, [step]);
 
+  if (step === "questions") {
+    return <QuestionRehearsal revision={revision} onReturn={() => setStep("notice")} />;
+  }
+
   return (
     <section aria-labelledby="consent-rehearsal-heading" className="panel space-y-4">
       <h2
@@ -32,11 +39,7 @@ export function ConsentRehearsal({
         tabIndex={-1}
         className="rounded text-xl font-semibold focus:outline focus:outline-2 focus:outline-offset-4 focus:outline-teal-700"
       >
-        {step === "notice"
-          ? t("Before you choose")
-          : step === "continue"
-            ? t("Consent step complete")
-            : t("You chose not to take part")}
+        {t(step === "notice" ? "Before you choose" : "You chose not to take part")}
       </h2>
       {step === "notice" ? (
         <>
@@ -50,9 +53,11 @@ export function ConsentRehearsal({
               <dd className="whitespace-pre-wrap break-words">{notice || t("No wording saved in this revision.")}</dd>
             </div>
           </dl>
-          {!ready && <p className="muted">{t("Save both the eligibility wording and privacy notice to rehearse consent.")}</p>}
+          <p className="muted">{t(ready
+            ? "The rehearsal has up to two practice questions."
+            : "Save both the eligibility wording and privacy notice to rehearse consent.")}</p>
           <div className="flex flex-wrap gap-3">
-            <button type="button" className="button" disabled={!ready} onClick={() => setStep("continue")}>
+            <button type="button" className="button" disabled={!ready} onClick={() => setStep("questions")}>
               {t("I agree to take part")}
             </button>
             <button type="button" className="min-h-11 rounded-lg border px-4" onClick={() => setStep("decline")}>
@@ -62,7 +67,7 @@ export function ConsentRehearsal({
         </>
       ) : (
         <>
-          <p>{step === "continue" ? t("The approved questionnaire would open here.") : t("The survey ends here when a participant declines.")}</p>
+          <p>{t("The survey ends here when a participant declines.")}</p>
           <button type="button" className="min-h-11 rounded-lg border px-4" onClick={() => setStep("notice")}>
             {t("Return to the notice")}
           </button>

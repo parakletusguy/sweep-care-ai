@@ -363,16 +363,49 @@ test("an administrator can save a pilot draft without publishing a campaign", as
   await expect(page.getByRole("heading", { name: "You chose not to take part" })).toBeFocused();
   await page.getByRole("button", { name: "Return to the notice" }).click();
   await expect(page.getByRole("heading", { name: "Before you choose" })).toBeFocused();
+  const rehearsalUrl = page.url();
+  const desktop = page.viewportSize();
+  await page.setViewportSize({ width: 360, height: 760 });
+  const storageSnapshot = () => page.evaluate(() => [Object.entries(localStorage), Object.entries(sessionStorage)]);
+  const initialStorage = await storageSnapshot();
   await page.getByRole("button", { name: "I agree to take part" }).click();
-  await expect(page.getByRole("heading", { name: "Consent step complete" })).toBeFocused();
+  await expect(page.getByRole("heading", { name: "Practice question 1" })).toBeFocused();
+  expect(await page.evaluate(() => document.documentElement.scrollWidth <= document.documentElement.clientWidth)).toBe(true);
+  await expect(page.getByRole("button", { name: "Show practice feedback" })).toBeDisabled();
+  await page.getByRole("radio", { name: "Yes", exact: true }).check();
+  await page.getByRole("button", { name: "Next question" }).click();
+  await expect(page.getByRole("heading", { name: "Practice question 2" })).toBeFocused();
+  await page.getByRole("radio", { name: "A lot" }).check();
+  await page.getByRole("button", { name: "Previous question" }).click();
+  await page.getByRole("radio", { name: "No", exact: true }).check();
+  await page.getByRole("button", { name: "Show practice feedback" }).click();
+  await expect(page.getByRole("heading", { name: "Practice feedback" })).toBeFocused();
+  const answered = page.getByRole("region", { name: "Practice feedback" }).locator("dd");
+  await expect(answered).toHaveText("1");
+  await page.getByRole("button", { name: "Finish rehearsal" }).click();
+  await expect(page.getByRole("heading", { name: "Before you choose" })).toBeFocused();
+
+  await page.getByRole("button", { name: "I agree to take part" }).click();
+  await expect(page.getByRole("radio", { name: "No", exact: true })).not.toBeChecked();
+  await page.getByRole("radio", { name: "Yes", exact: true }).check();
+  await page.getByRole("button", { name: "Next question" }).click();
+  await page.getByRole("button", { name: "Skip this question" }).click();
+  await expect(answered).toHaveText("1");
+  await page.getByRole("button", { name: "Finish rehearsal" }).click();
+  await page.getByRole("button", { name: "I agree to take part" }).click();
+  await page.getByRole("radio", { name: "Not applicable" }).check();
+  await page.getByRole("button", { name: "Show practice feedback" }).click();
+  await expect(answered).toHaveText("0");
+  expect(await storageSnapshot()).toEqual(initialStorage);
+  expect(page.url()).toBe(rehearsalUrl);
   expect(writes).toEqual([]);
+  if (desktop) await page.setViewportSize(desktop);
   await page.reload();
   await expect(page.getByRole("heading", { name: "Before you choose" })).toBeVisible();
 
   const otherContext = await browser.newContext();
   try {
     const other = await otherContext.newPage();
-    const rehearsalUrl = page.url();
     await other.goto(rehearsalUrl);
     await expect(other).toHaveURL(/\/login$/);
     await signIn(other, "OUTSIDER");
@@ -426,7 +459,10 @@ test("an administrator can save a pilot draft without publishing a campaign", as
     await expect(supportLink).toBeVisible();
     await page.getByRole("button", { name: "Return to the notice" }).click();
     await page.getByRole("button", { name: "I agree to take part" }).click();
-    await expect(page.getByRole("heading", { name: "Consent step complete" })).toBeFocused();
+    await expect(page.getByRole("heading", { name: "Practice question 1" })).toBeFocused();
+    await page.getByRole("radio", { name: "Yes", exact: true }).check();
+    await page.getByRole("button", { name: "Next question" }).click();
+    await page.getByRole("radio", { name: "Somewhat" }).check();
     const directoryPath = await supportLink.getAttribute("href");
     expect(directoryPath).toMatch(/^\/support\/public\/[0-9a-f-]+$/);
     const [directoryPage, directoryRequest] = await Promise.all([
@@ -446,10 +482,13 @@ test("an administrator can save a pilot draft without publishing a campaign", as
       expect(headers["next-url"]).toBeUndefined();
       await expect(directoryPage.getByRole("heading", { name: "Readiness fixture service" })).toBeVisible();
       expect(await directoryPage.evaluate(() => window.opener === null)).toBe(true);
-      await expect(page.getByRole("heading", { name: "Consent step complete" })).toBeVisible();
+      await expect(page.getByRole("radio", { name: "Somewhat" })).toBeChecked();
     } finally {
       await directoryPage.close();
     }
+    await page.getByRole("button", { name: "Show practice feedback" }).click();
+    await expect(answered).toHaveText("2");
+    await expect(supportLink).toBeVisible();
 
     await database.query("update public.sweep_support_public_approvals set is_public = false where tenant_id = $1 and listing_id = $2", [tenant, directoryFixture]);
     await page.reload();
