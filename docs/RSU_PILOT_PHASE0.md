@@ -196,6 +196,19 @@ The [intake boundary](../src/lib/rsu-pilot/survey-intake.ts) limits streamed UTF
 
 The [hosting metadata baseline and rehearsal](./RSU_PILOT_READINESS.md#hosting-metadata-review-for-the-shared-link) records the observed Vercel, Supabase and guest-route boundaries and the evidence still needed for the survey candidate.
 
+#### Retry receipt design for review
+
+Use one database transaction for the open-campaign check, approval and version checks, receipt, and answer write. Closing or pausing a campaign and accepting a submission must use the same campaign state boundary so they have a definite order. A uniqueness constraint on the campaign-scoped receipt should let simultaneous requests settle on one original write. Return success only after commit. The first receipt and the anonymous answer commit or roll back together. [PostgreSQL transaction isolation](https://www.postgresql.org/docs/current/transaction-iso.html)
+
+| Area | Candidate for privacy and database review |
+| --- | --- |
+| Receipt locator and comparison | Derive the locator from the campaign and random attempt key using a keyed message authentication code. Use a separate keyed comparison value over the campaign, the attempt and the canonical submission, including both approved versions. Separate the keys by purpose. The receipt contains the protected locator and comparison value. Including the attempt in the comparison prevents two attempts with identical answers from producing the same comparison value. [HMAC specification](https://www.rfc-editor.org/rfc/rfc2104.html) |
+| Store boundaries | The receipt and anonymous answer share the campaign association. The answer excludes the retry key and locator. The receipt excludes the answer row ID, raw answers, user identifiers, session information and support context. Use approved time granularity for any retained records to minimize correlation through timestamps. |
+| Retry outcome | The same key and canonical submission acknowledge the prior accepted write. The same key with changed data returns a conflict. A transaction failure leaves the attempt eligible to retry while the campaign is open. Once the campaign stops accepting submissions, the intake returns the unavailable outcome. |
+| Expiry and key handling | Keep replay recognition effective for the whole time an issued attempt can submit. Removing a receipt while that attempt remains eligible could count its retry as a new submission. Approve a deletion cutoff or an independently enforced attempt expiry, and keep the receipt keys available for their approved lifetime. Record the authorized operators, key rotation and disposal procedure, backup expiry, and permitted telemetry. |
+
+The design review must establish whether the receipt, timestamps or provider metadata can link an attempt to an individual. The isolated database rehearsal must use separate connections and cover simultaneous same-key requests, conflicting data, closing during a submission, and failure between the receipt and answer inserts. Verify that only the intended roles can read either store and that receipt data never reaches the reporting or support paths.
+
 ### Subgroup reporting release contract
 
 The first report design supports preapproved subgroups under 2B. Review a fixed set of outputs for each closed wave rather than giving report viewers unrestricted query access. Record the approved dimensions and category mappings before adding any subgroup field to the survey. Use broad category codes and offer an approved nonresponse option where appropriate. Keep the underlying rows outside the report access path.
