@@ -1,5 +1,8 @@
 import { describe, expect, it } from "vitest";
-import { prepareRsuDisclosureCandidate } from "@/domain/analytics/rsu-disclosure-candidate";
+import {
+  prepareRsuDisclosureCandidate,
+  prepareRsuWaveDisclosureCandidate,
+} from "@/domain/analytics/rsu-disclosure-candidate";
 
 type Observation = Parameters<typeof prepareRsuDisclosureCandidate>[0][number];
 const policy = {
@@ -77,5 +80,69 @@ describe("RSU subgroup count candidates", () => {
     )).toThrow("does not match the report mapping");
     expect(() => prepareRsuDisclosureCandidate([], { ...policy, minimumValidSubmissions: 0 }))
       .toThrow("explicit disclosure minimum");
+  });
+});
+
+describe("RSU closed-wave count candidates", () => {
+  const wavePolicy = { ...policy, metricCodes: ["exposure", "impact"] };
+
+  it("withholds a valid base that would expose a small incomplete group beside the total", () => {
+    const result = prepareRsuWaveDisclosureCandidate([
+      ...observations(29).map((row) => ({ ...row, validMetricCodes: ["exposure"] })),
+      { validMetricCodes: [] },
+    ], wavePolicy);
+
+    expect(result.status).toBe("REQUIRES_DISCLOSURE_REVIEW");
+    expect(result.submissionCounts[0]).toEqual({ scope: "rsu", validSubmissions: 30 });
+    expect(result.metricCounts[0].cells[0]).toEqual({ scope: "rsu", validSubmissions: null });
+  });
+
+  it("withholds a second eligible base when the two metrics isolate small complements", () => {
+    const wave = [
+      ...observations(29).map((row) => ({ ...row, validMetricCodes: ["exposure", "impact"] })),
+      { validMetricCodes: ["exposure"] },
+      { validMetricCodes: ["impact"] },
+      ...observations(29).map((row) => ({ ...row, validMetricCodes: [] })),
+    ];
+
+    const exposureFirst = prepareRsuWaveDisclosureCandidate(wave, wavePolicy);
+    expect(exposureFirst.metricCounts.map(({ metricCode, cells }) => [metricCode, cells[0].validSubmissions]))
+      .toEqual([["exposure", 30], ["impact", null]]);
+
+    const impactFirst = prepareRsuWaveDisclosureCandidate(wave, {
+      ...wavePolicy, metricCodes: ["impact", "exposure"],
+    });
+    expect(impactFirst.metricCounts.map(({ metricCode, cells }) => [metricCode, cells[0].validSubmissions]))
+      .toEqual([["impact", 30], ["exposure", null]]);
+  });
+
+  it("preserves separate counts for compatible valid bases and their approved scopes", () => {
+    const result = prepareRsuWaveDisclosureCandidate([
+      ...observations(15, { facultyCode: "engineering", departmentCode: "civil", staffCategory: "academic" })
+        .map((row) => ({ ...row, validMetricCodes: ["exposure", "impact"] })),
+      ...observations(15, { facultyCode: "engineering", departmentCode: "marine", staffCategory: "non-academic" })
+        .map((row) => ({ ...row, validMetricCodes: ["exposure"] })),
+      ...observations(15, { facultyCode: "science", departmentCode: "physics", staffCategory: "academic" })
+        .map((row) => ({ ...row, validMetricCodes: [] })),
+    ], wavePolicy);
+
+    expect(result.submissionCounts[0].validSubmissions).toBe(45);
+    expect(result.metricCounts[0].cells[0].validSubmissions).toBe(30);
+    expect(result.metricCounts[1].cells[0].validSubmissions).toBe(15);
+    expect(result.metricCounts[1].cells).toContainEqual({
+      scope: "department", facultyCode: "engineering", departmentCode: "civil", validSubmissions: 15,
+    });
+    expect(result.metricCounts[1].cells).toContainEqual({
+      scope: "department", facultyCode: "engineering", departmentCode: "marine", validSubmissions: null,
+    });
+  });
+
+  it("rejects ambiguous or undeclared metric codes before returning any counts", () => {
+    expect(() => prepareRsuWaveDisclosureCandidate([], { ...policy, metricCodes: ["impact", "impact"] }))
+      .toThrow("Invalid report metric codes");
+    expect(() => prepareRsuWaveDisclosureCandidate([{ validMetricCodes: ["exposure", "exposure"] }], wavePolicy))
+      .toThrow("Duplicate valid metric code");
+    expect(() => prepareRsuWaveDisclosureCandidate([{ validMetricCodes: ["unknown"] }], wavePolicy))
+      .toThrow("undeclared report metric");
   });
 });

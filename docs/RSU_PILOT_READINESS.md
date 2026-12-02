@@ -54,7 +54,13 @@ The live SWEEP database preflight on 1 December 2026 found migration `2026101920
 
 On 1 December 2026, the user approved these three migrations for the linked live SWEEP project. The project matched the application's configured project, a fresh preflight found zero guide entries, and the dry run matched the approved list. The database push succeeded. A separate live query confirmed the three recorded versions, forced row level security on both tables, both withdrawal policies, the guide withdrawal column and the restriction on reading reviewer identity. The live directory contained zero records.
 
-The matching application release is a separate rollout step. The older guide form submits no review metadata, so its create action will fail against the new schema. Verify the guide and directory routes after promoting the matching app. The isolated workflow rehearsed guide approval and withdrawal with synthetic records. Any live entry requires reviewed source content and an authorized reviewer.
+The matching application was deployed with the release below. The isolated workflow rehearsed guide approval and withdrawal with synthetic records. Any live entry requires reviewed source content and an authorized reviewer.
+
+## Pilot administration production rollout
+
+On 2 December 2026, the user approved and engineering applied `20261201165701` (pilot drafts), `20261201170707` (saved review copies), `20261201171929` (guest directory approvals), and `20261202065109` (participant notices). A separate live database query confirmed all four versions, forced row-level security on the four new tables, both notice fields on drafts and review copies, and anonymous permission to execute the public directory read function.
+
+Vercel promoted commit `7357460` after these checks and confirmed both production domains point to the same ready build. The commit passed the application workflow and the isolated database workflow, including 12 browser journeys. The RSU pilot campaign still requires institutional approval and publication. [Live site](https://careai.sweepacademy.org) · [Vercel URL](https://sweep-care-ai.vercel.app) · [Vercel deployment](https://vercel.com/evanders-projects-83d1e543/sweep-care-ai/JBQqnsjYfPXqCFUnwZ9tvakdGsEY) · [Application checks](https://github.com/parakletusguy/sweep-care-ai/actions/runs/46829840426) · [Database and browser checks](https://github.com/parakletusguy/sweep-care-ai/actions/runs/46829840274)
 
 ## Monitoring and pause procedure
 
