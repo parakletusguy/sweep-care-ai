@@ -318,12 +318,19 @@ test("an administrator can save a pilot draft without publishing a campaign", as
   const copyForm = page.locator("form").filter({ has: saveCopy });
   await expect(copyForm.locator('input[name="revision"]')).toHaveValue("2");
   await expect(readiness.getByText("No current public listings.")).toBeVisible();
+  const reviewCopyPath = "/admin/rsu-pilot/review-copy";
+  const rejected = await page.request.post(reviewCopyPath, {
+    headers: { origin: "https://outside.example.invalid" },
+    form: { tenantId: tenant, revision: "2" },
+    maxRedirects: 0,
+  });
+  expect(rejected.status()).toBe(403);
   const [copyResponse] = await Promise.all([
     page.waitForResponse((response) => response.request().method() === "POST" &&
-      new URL(response.url()).pathname === "/admin/rsu-pilot", { timeout: 15_000 }),
+      new URL(response.url()).pathname === reviewCopyPath, { timeout: 15_000 }),
     saveCopy.click(),
   ]);
-  expect(copyResponse.status()).toBeLessThan(400);
+  expect(copyResponse.status()).toBe(303);
   await expect(page).toHaveURL((url) => url.searchParams.get("copy") === "saved" && url.searchParams.get("review") === "2");
   await expect(page.getByRole("status")).toHaveText("Review copy saved.");
   await expect(page.getByRole("heading", { name: "Updated synthetic staff pilot" })).toBeVisible();
@@ -369,6 +376,12 @@ test("an administrator can save a pilot draft without publishing a campaign", as
     await other.goto(rehearsalUrl);
     await expect(other).toHaveURL(/\/login$/);
     await signIn(other, "OUTSIDER");
+    const forbidden = await other.request.post(reviewCopyPath, {
+      headers: { origin: new URL(other.url()).origin },
+      form: { tenantId: tenant, revision: "1" },
+      maxRedirects: 0,
+    });
+    expect(forbidden.status()).toBe(403);
     await other.goto(rehearsalUrl);
     await expect(other.getByRole("heading", { name: "This review copy is unavailable." })).toBeVisible();
     await expect(other.getByText("First draft notice for rehearsal.", { exact: true })).toHaveCount(0);

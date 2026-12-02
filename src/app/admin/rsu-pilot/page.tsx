@@ -36,26 +36,6 @@ async function saveDraft(form: FormData) {
   redirect(`/admin/rsu-pilot?tenant=${tenantId}&draft=${status}`);
 }
 
-async function saveReviewCopy(form: FormData) {
-  "use server";
-  const parsed = pilotDraftRevisionInput.safeParse(Object.fromEntries(form));
-  if (!parsed.success || parsed.data.revision === 0) throw new Error("Invalid pilot revision.");
-
-  const { tenantId, revision } = parsed.data;
-  const { supabase, membership } = await workspaceContext(tenantId);
-  requireRole(membership?.role, ["ORG_ADMIN"]);
-  const { data, error } = await supabase.rpc("sweep_save_rsu_pilot_review_copy", {
-    p_tenant: tenantId,
-    p_revision: revision,
-  });
-  const base = `/admin/rsu-pilot?tenant=${tenantId}`;
-  if (error) redirect(`${base}&copy=unavailable`);
-  if (data === "conflict") redirect(`${base}&copy=conflict`);
-  if (data !== "saved" && data !== "already_saved") redirect(`${base}&copy=unavailable`);
-  revalidatePath("/admin/rsu-pilot");
-  redirect(`${base}&review=${revision}&copy=${data}`);
-}
-
 export default async function RsuPilotDraftPage({
   searchParams,
 }: {
@@ -173,7 +153,7 @@ export default async function RsuPilotDraftPage({
                   {copyStatus === "conflict" && <p role="alert">{t("The draft changed. Check the current revision before saving a review copy.")}</p>}
                   {copyStatus === "unavailable" && <p role="alert">{t("The review copy could not be saved. Please try again.")}</p>}
                   {draft && (
-                    <form key={draft.revision} action={saveReviewCopy}>
+                    <form key={draft.revision} action="/admin/rsu-pilot/review-copy" method="post">
                       <input type="hidden" name="tenantId" value={tenantId} />
                       <input type="hidden" name="revision" value={draft.revision} />
                       <button className="button">{t("Save review copy")}</button>
