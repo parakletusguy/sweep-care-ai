@@ -75,6 +75,26 @@ The user approved these recommendations on 1 December 2026 for implementation. T
 5. Show private session feedback and interpretation limitations. Do not show personal history or imply monitoring.
 6. Let the participant open the verified directory and choose whether to contact a service directly.
 
+### Draft participant notice for RSU review
+
+The sponsor and privacy owner can use this wording to prepare the review copy. Resolve the bracketed fields and check the claims against the implemented intake, provider telemetry, data access and deletion procedures before approving it.
+
+> RSU invites eligible adult academic and non-academic staff to take part in a voluntary wellbeing survey. Its purpose is to help the university understand workplace wellbeing and plan improvements. [Confirm which employment arrangements and campuses are included.]
+>
+> Everyone receives the same survey link. We do not ask for your name, staff number or sign-in. The survey asks about wellbeing and workplace conditions. It also asks which staff category and part of RSU you work in so we can see where support may be needed. [Confirm the fields, which questions can be skipped, and any hosting metadata collected and retained.]
+>
+> [Identify the roles allowed to handle individual submissions.] RSU leadership receives group results. Results for small groups are withheld where there is a risk someone could be identified. Your individual feedback is available only in your active survey session.
+>
+> If you decline or leave before submitting, [confirm what is cleared and what technical records may remain]. After submission we cannot retrieve your answers by name, so we cannot identify and remove your individual submission. We plan to keep raw responses for up to 90 days after the survey closes and approved group results for 12 months. [Confirm deletion and backup arrangements.]
+>
+> The survey does not monitor responses for urgent help. You can use the service directory whether or not you take part. Opening it does not send a request. [Add the verified directory and privacy enquiry routes.]
+
+**Review checks**
+
+- Compare every claim about sign-in, IP or request logs, storage, retries, session feedback and support navigation to the behavior of the deployed candidate.
+- Confirm who can handle individual submissions and which approved aggregate report each role can see. Confirm that group reporting uses reviewed faculty and department categories.
+- Record the approved notice revision, collection dates and service contacts in the release record. Test that the displayed notice and the accepted submission refer to the same approved revision.
+
 ### Administrator and sponsor journey
 
 The organization administrator's draft screen is available at `/admin/rsu-pilot` after its migrations are applied. It saves the title, description, proposed opening date, participant eligibility text and draft privacy notice. The closing date is 14 calendar days later in West Africa Time. Each save advances the revision, and competing edits get a conflict message. **Save review copy** preserves the planning details and notice wording for authorized administrators to review by revision. On earlier copies the notice fields are empty. The eventual VC approval needs the remaining review evidence associated with the exact revision.

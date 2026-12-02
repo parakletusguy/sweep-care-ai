@@ -26,6 +26,7 @@ The sequence is decision and service design first, then the anonymous assessment
 
 ### Verification evidence recorded so far
 
+- For `d5aac9b`, GitHub replayed the notice migration and passed the transactional database checks and all 12 browser journeys. The browser reopened an earlier review copy and confirmed it retained the original eligibility and notice after the live draft was edited. [Isolated workflow](https://github.com/parakletusguy/sweep-care-ai/actions/runs/46828351025).
 - For `438326e`, GitHub replayed the review-copy migration and passed the transactional database checks and 12 browser journeys. The new checks cover stale copy requests, duplicate prevention, immutable history, restricted access and opening the exact saved revision. [Isolated workflow](https://github.com/parakletusguy/sweep-care-ai/actions/runs/46700322921).
 - GitHub replayed the pilot draft migration and passed the transactional database checks and all 12 browser journeys for `22db261`. The draft coverage checks organization access, the proposed closing date, stale edits, audit records and separation from published campaigns. [Isolated workflow](https://github.com/parakletusguy/sweep-care-ai/actions/runs/46698394172).
 - The RSU count candidate checks each metric's valid submissions against the configured minimum. Synthetic tests cover faculty fallback, the residual of unclassified submissions and intersections between department and staff-category views. The candidate still requires disclosure review before any report release.
