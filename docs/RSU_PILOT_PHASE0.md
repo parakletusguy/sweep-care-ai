@@ -77,6 +77,21 @@ The user approved these recommendations on 1 December 2026 for implementation. T
 
 For scoring verification after approval, compare complete input vectors against the official formula. Five zeros produce 0, five fives produce 100, and values of 0, 1, 2, 3 and 4 produce 40 on the percentage scale. Check skipped items against the approved missingness decision. Confirm that workplace stressor responses never enter the WHO-5 sum.
 
+### Workplace stressor review draft
+
+The English review bank contains 30 proposed topics for eligible adult RSU staff and one optional question on which workplace change to prioritize. It includes marking volume and turnaround as separate topics, alongside work demands, training, pay, schedules, management, safety, accessibility and selected pressures outside work. The local prompts use the pilot specification and occupational risk topics as references. [Exact draft prompts and response choices](../src/domain/assessment/rsu-workplace-stressor-draft.ts) · [WHO mental health at work](https://www.who.int/news-room/fact-sheets/detail/mental-health-at-work) · [HSE Management Standards](https://www.hse.gov.uk/stress/standards/overview.htm)
+
+Each exposure question starts with “In the past four weeks, how often did you” and asks about one experience. Respondents can choose Never, Rarely, Sometimes, Often or Very often, or use the offered nonanswer controls. When an experience was reported, the optional impact question asks how much it affected the respondent’s wellbeing. Both questions are optional, and the survey accepts structured responses only. The stressor questions, impact responses and optional change choice are separate from the WHO-5 score.
+
+| Proposed report measure | Valid submission base | Proposed display categories |
+| --- | --- | --- |
+| Exposure frequency | Submissions with an answered exposure item. A valid Never counts. | Never, Rarely or Sometimes, Often or Very often |
+| Impact | Submissions reporting exposure with an answered impact item. A valid Not at all counts. | Not at all, A little or Moderately, A lot or Extremely |
+
+Omitted, skipped, inapplicable and declined responses stay outside the corresponding valid base. The existing disclosure checks apply to each base and proposed distribution, then RSU reviews the combined candidate for release. Review the change-priority measure separately before publishing any counts. Individual answers and selection histories are outside leadership reporting.
+
+The appointed reviewers need to choose the exact first-wave questions, confirm the four-week recall period and response wording, and rehearse comprehension and completion time with eligible academic and non-academic staff. Include staff whose roles make marking, training or shift questions inapplicable. Check that marking volume and turnaround lead to distinct interpretations. Review the sensitive workplace items with the privacy and safeguarding leads and confirm the support route before activating them. Use a new version if the reviewed wording, options or reporting rules change.
+
 ## UX design outline
 
 ### Participant journey
