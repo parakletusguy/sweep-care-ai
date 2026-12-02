@@ -445,6 +445,7 @@ update public.sweep_memberships set is_active = false
   where tenant_id = current_setting('sweep_test.tenant')::uuid and user_id = current_setting('sweep_test.pro')::uuid;
 set local role authenticated;
 do $$begin
+  perform set_config('request.jwt.claims', jsonb_build_object('sub',current_setting('sweep_test.pro'),'role','authenticated')::text,true);
   if public.sweep_read_rsu_report_candidate(current_setting('sweep_test.tenant')::uuid, current_setting('sweep_test.rsu_candidate')::uuid) is not null then
     raise exception 'FAIL: inactive reviewer can still read the candidate';
   end if;
