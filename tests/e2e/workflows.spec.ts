@@ -289,6 +289,7 @@ test("an administrator can save a pilot draft without publishing a campaign", as
   await expect(readiness.getByText("Saved in this revision", { exact: true })).toHaveCount(3);
   await expect(readiness.getByText("No current public listings.")).toBeVisible();
   await page.reload();
+  await expect(readiness.getByText("No current public listings.")).toBeVisible();
   await Promise.all([
     page.waitForURL((url) => url.searchParams.get("copy") === "already_saved"),
     saveCopy.click(),
@@ -314,11 +315,16 @@ test("an administrator can save a pilot draft without publishing a campaign", as
     await stale.close();
   }
 
-  await page.reload();
-  await Promise.all([
-    page.waitForURL((url) => url.searchParams.get("copy") === "saved" && url.searchParams.get("review") === "2"),
+  const copyForm = page.locator("form").filter({ has: saveCopy });
+  await expect(copyForm.locator('input[name="revision"]')).toHaveValue("2");
+  await expect(readiness.getByText("No current public listings.")).toBeVisible();
+  const [copyResponse] = await Promise.all([
+    page.waitForResponse((response) => response.request().method() === "POST" &&
+      new URL(response.url()).pathname === "/admin/rsu-pilot", { timeout: 15_000 }),
     saveCopy.click(),
   ]);
+  expect(copyResponse.status()).toBeLessThan(400);
+  await expect(page).toHaveURL((url) => url.searchParams.get("copy") === "saved" && url.searchParams.get("review") === "2");
   await expect(page.getByRole("status")).toHaveText("Review copy saved.");
   await expect(page.getByRole("heading", { name: "Updated synthetic staff pilot" })).toBeVisible();
   await expect(readiness.getByRole("heading", { name: "Saved revision 2" })).toBeVisible();

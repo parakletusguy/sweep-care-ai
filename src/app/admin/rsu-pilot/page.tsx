@@ -173,7 +173,7 @@ export default async function RsuPilotDraftPage({
                   {copyStatus === "conflict" && <p role="alert">{t("The draft changed. Check the current revision before saving a review copy.")}</p>}
                   {copyStatus === "unavailable" && <p role="alert">{t("The review copy could not be saved. Please try again.")}</p>}
                   {draft && (
-                    <form action={saveReviewCopy}>
+                    <form key={draft.revision} action={saveReviewCopy}>
                       <input type="hidden" name="tenantId" value={tenantId} />
                       <input type="hidden" name="revision" value={draft.revision} />
                       <button className="button">{t("Save review copy")}</button>
