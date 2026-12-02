@@ -508,7 +508,7 @@ test("assistant follows sources, remembers a topic and refuses unsafe requests",
   ).toHaveCount(0);
 });
 
-test("a reviewer can publish and withdraw a guide entry", async ({ browser }) => {
+test("a reviewer can approve a cited RSU starter draft and withdraw it from new searches", async ({ browser }) => {
   const reviewerContext = await browser.newContext();
   const participantContext = await browser.newContext();
   try {
@@ -516,31 +516,40 @@ test("a reviewer can publish and withdraw a guide entry", async ({ browser }) =>
     const participant = await participantContext.newPage();
     await signIn(reviewer, "WELLBEING_PROFESSIONAL");
     await signIn(participant, "PARTICIPANT");
-    await reviewer.goto(`/admin/resources?tenant=${tenant}`);
+    const starterPage = `/admin/resources?tenant=${tenant}&starter=rsu`;
+    await participant.goto(starterPage);
+    await expect(participant.getByText("Resource-review access is required.")).toBeVisible();
+    await expect(participant.getByRole("heading", { name: "RSU Wellbeing Guide starter sources" })).toHaveCount(0);
+    await reviewer.goto(starterPage);
 
-    const title = "Test planning resource";
-    await reviewer.getByLabel("Title", { exact: true }).fill(title);
-    await reviewer.getByLabel("Original source URL").fill("https://example.invalid/test-planning");
-    await reviewer.getByLabel("Approved excerpt").fill("Synthetic reviewed excerpt for the withdrawal journey.");
-    await reviewer.getByLabel("Topic tags").fill("planning");
-    await reviewer.getByLabel("Source language code").fill("en");
-    await reviewer.getByLabel("Jurisdiction code").fill("GLOBAL");
+    const title = "Workplace pressures and workload";
+    const sourceUrl = "https://www.who.int/news-room/fact-sheets/detail/mental-health-at-work";
+    const question = "I have too many scripts to mark and cannot switch off";
+    const search = (message: string, previousTopic?: string) => participant.request.post("/api/assistant", {
+      data: { tenantId: tenant, message, previousTopic },
+    });
+    await reviewer.getByRole("link", { name: title }).click();
+    await expect(reviewer.getByLabel("Title", { exact: true })).toHaveValue(title);
+    await expect(reviewer.getByLabel("Original source URL")).toHaveValue(sourceUrl);
+    await expect(reviewer.getByRole("link", { name: /World Health Organization/ })).toHaveAttribute("href", sourceUrl);
+    await expect(reviewer.getByLabel("Review due date")).toHaveValue("");
+    await expect(reviewer.getByLabel("I have reviewed this answer", { exact: false })).not.toBeChecked();
+    const unapproved = await search(question);
+    expect(unapproved.ok()).toBe(true);
+    expect(await unapproved.json()).toMatchObject({ mode: "REFUSED", resources: [] });
     await reviewer.getByLabel("Review due date").fill("2099-12-31");
     await reviewer.getByLabel("I have reviewed this answer", { exact: false }).check();
     await reviewer.getByRole("button", { name: "Approve and add resource" }).click();
 
     const entry = reviewer.getByRole("article").filter({ hasText: title });
     await expect(entry.getByText("Resource is ready for the participant guide")).toBeVisible();
-    const search = () => participant.request.post("/api/assistant", {
-      data: { tenantId: tenant, message: "planning" },
-    });
-    const before = await search();
+    const before = await search(question);
     expect(before.ok()).toBe(true);
-    expect(await before.json()).toMatchObject({ mode: "RETRIEVED", resources: [{ title }] });
+    expect(await before.json()).toMatchObject({ mode: "RETRIEVED", resources: [{ title, url: sourceUrl }] });
 
     await entry.getByRole("button", { name: "Withdraw this guide entry" }).click();
     await expect(entry.getByText("Withdrawn from the participant guide")).toBeVisible();
-    const after = await search();
+    const after = await search("Tell me more", question);
     expect(after.ok()).toBe(true);
     expect(await after.json()).toMatchObject({ mode: "REFUSED", resources: [] });
   } finally {

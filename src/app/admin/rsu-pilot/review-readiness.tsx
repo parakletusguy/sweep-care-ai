@@ -67,6 +67,9 @@ export function PilotReviewReadiness({ copy, supabase, tenantId, t }: {
         <li>{t("Approve the privacy notice, instrument and verified support listings.")}</li>
         <li>{t("Review retention and subgroup reporting protections.")}</li>
       </ul>
+      <Link className="inline-flex min-h-11 items-center text-teal-800 underline" href={`/admin/resources?tenant=${tenantId}&starter=rsu`}>
+        {t("RSU Wellbeing Guide starter sources")}
+      </Link>
       <p>{t("This draft is for planning. The Vice-Chancellor approves publication after the required reviews.")}</p>
     </section>
   );

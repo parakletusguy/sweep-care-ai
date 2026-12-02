@@ -1,5 +1,6 @@
 import { describe, it, expect } from "vitest";
 import { navigateResources } from "../src/domain/ai-assistant/resource-navigation";
+import { rsuStarterResources } from "../src/app/admin/resources/rsu-starter-resources";
 const source = {
   id: "verified-id",
   title: "Sleep resource",
@@ -60,5 +61,36 @@ describe("Production resource assistant", () => {
     expect(result.text).toContain(
       "cannot contact emergency services or notify care staff",
     );
+  });
+});
+
+describe("RSU starter sources after editorial approval", () => {
+  const reviewed = rsuStarterResources.map((draft) => ({
+    ...source,
+    id: draft.id,
+    title: draft.title,
+    url: draft.url,
+    tags: draft.tags,
+    excerpt: draft.excerpt,
+    query_variants: [...draft.queryVariants],
+    referral_instructions: draft.referralInstructions,
+  }));
+
+  it.each([
+    ["Too many scripts to mark, and I can't switch off", "workplace-pressures"],
+    ["Feeling overwhelmed and finding it hard to concentrate", "everyday-stress"],
+    ["Struggling to fall asleep", "sleep-routines"],
+  ])("finds a cited entry for %s", (message, expected) => {
+    const reply = navigateResources(message, reviewed);
+    const entry = reviewed.find((resource) => resource.id === expected);
+    expect(reply.mode).toBe("RETRIEVED");
+    expect(reply.resources[0]).toEqual(entry);
+  });
+
+  it.each([
+    "Who handles delayed salary at RSU?",
+    "Can my supervisor see my wellbeing score?",
+  ])("withholds an answer to an institutional question without a policy source", (message) => {
+    expect(navigateResources(message, reviewed)).toMatchObject({ mode: "REFUSED", resources: [] });
   });
 });

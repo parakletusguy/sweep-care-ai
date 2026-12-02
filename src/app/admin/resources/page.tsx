@@ -1,8 +1,10 @@
 import { serverLocale } from "@/lib/server-locale";
 import { revalidatePath } from "next/cache";
+import Link from "next/link";
 import { z } from "zod";
 import { WorkspaceShell } from "@/components/workspace-shell";
 import { workspaceContext, requireRole } from "@/lib/workspace";
+import { rsuStarterResources } from "./rsu-starter-resources";
 
 async function addResource(form: FormData) {
   "use server";
@@ -100,10 +102,10 @@ async function withdrawResource(form: FormData) {
 export default async function ResourcePage({
   searchParams,
 }: {
-  searchParams: Promise<{ tenant?: string }>;
+  searchParams: Promise<{ tenant?: string; starter?: string }>;
 }) {
   const { locale, t } = await serverLocale();
-  const { tenant } = await searchParams;
+  const { tenant, starter } = await searchParams;
   const { supabase, membership } = await workspaceContext(tenant);
   if (
     !membership ||
@@ -123,13 +125,41 @@ export default async function ResourcePage({
     .order("approved_at", { ascending: false });
   if (error) throw new Error("Unable to load approved resources.");
   const today = new Date().toISOString().slice(0, 10);
+  const selected = rsuStarterResources.find((resource) => resource.id === starter);
   return (
     <WorkspaceShell title={t("Approved resources")}>
+      {(starter === "rsu" || selected) && (
+        <section className="panel mb-6 space-y-2" aria-labelledby="rsu-starter-resources">
+          <h2 className="text-xl font-semibold" id="rsu-starter-resources">{t("RSU Wellbeing Guide starter sources")}</h2>
+          <p>{t("Choose a draft to review its wording and original source. Set a review date and confirm approval before adding it for participants.")}</p>
+          <ul className="flex flex-wrap gap-x-4">
+            {rsuStarterResources.map((resource) => (
+              <li key={resource.id}>
+                <Link
+                  className="inline-flex min-h-11 items-center text-teal-800 underline"
+                  href={`/admin/resources?tenant=${membership.tenant_id}&starter=${resource.id}#review-source`}
+                  aria-current={selected?.id === resource.id ? "page" : undefined}
+                  lang="en"
+                >
+                  {resource.title}
+                </Link>
+              </li>
+            ))}
+          </ul>
+        </section>
+      )}
       <div className="grid gap-6 md:grid-cols-2">
-        <form className="panel space-y-4" action={addResource}>
-          <h2 className="text-xl font-semibold">
+        <form key={selected?.id ?? "new"} className="panel space-y-4" action={addResource}>
+          <h2 className="text-xl font-semibold" id="review-source">
             {t("Review and add a source")}
           </h2>
+          {selected && (
+            <p>
+              <a className="text-teal-800 underline" href={selected.url} target="_blank" rel="noreferrer" lang="en">
+                {selected.publisher} · {selected.sourceEdition}
+              </a>
+            </p>
+          )}
           <p className="muted">
             {t(
               "Withdraw entries that need correction. Add a separately reviewed replacement when it is ready.",
@@ -141,6 +171,7 @@ export default async function ResourcePage({
             <input
               className="field"
               name="title"
+              defaultValue={selected?.title}
               required
               minLength={2}
               maxLength={200}
@@ -152,6 +183,7 @@ export default async function ResourcePage({
               type="url"
               className="field"
               name="url"
+              defaultValue={selected?.url}
               required
               placeholder="https://"
             />
@@ -161,6 +193,7 @@ export default async function ResourcePage({
             <textarea
               className="field"
               name="excerpt"
+              defaultValue={selected?.excerpt}
               required
               minLength={10}
               maxLength={6000}
@@ -172,6 +205,7 @@ export default async function ResourcePage({
             <input
               className="field"
               name="tags"
+              defaultValue={selected?.tags}
               required
               placeholder={t("For example: sleep, work, stress")}
             />
@@ -181,6 +215,7 @@ export default async function ResourcePage({
             <textarea
               className="field"
               name="queryVariants"
+              defaultValue={selected?.queryVariants.join("\n")}
               maxLength={4000}
               rows={4}
               placeholder={t("For example: sleep, work, stress")}
@@ -207,6 +242,7 @@ export default async function ResourcePage({
               <input
                 className="field"
                 name="languageCode"
+                defaultValue={selected ? "en" : undefined}
                 required
                 maxLength={35}
                 placeholder={t("For example: en or fr")}
@@ -217,6 +253,7 @@ export default async function ResourcePage({
               <input
                 className="field"
                 name="jurisdictionCode"
+                defaultValue={selected ? "GLOBAL" : undefined}
                 required
                 maxLength={6}
                 placeholder={t("For example: NG or GLOBAL")}
@@ -238,6 +275,7 @@ export default async function ResourcePage({
             <textarea
               className="field"
               name="referralInstructions"
+              defaultValue={selected?.referralInstructions}
               maxLength={2000}
               rows={3}
             />

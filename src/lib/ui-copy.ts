@@ -934,6 +934,14 @@ export const uiTranslations = {
     "Examiner et ajouter une source",
     "Revisar y añadir una fuente",
   ],
+  "RSU Wellbeing Guide starter sources": [
+    "Premières sources du guide de bien-être de RSU",
+    "Fuentes iniciales de la guía de bienestar de RSU",
+  ],
+  "Choose a draft to review its wording and original source. Set a review date and confirm approval before adding it for participants.": [
+    "Choisissez un brouillon pour examiner son texte et sa source originale. Fixez une date de révision et confirmez votre approbation avant de l’ajouter pour les participants.",
+    "Elige un borrador para revisar su texto y su fuente original. Fija una fecha de revisión y confirma la aprobación antes de añadirlo para los participantes.",
+  ],
   "Only add content you have reviewed and have permission to share. The assistant displays your exact excerpt with its source link. It does not infer additional claims.":
     [
       "Ajoutez uniquement du contenu examiné que vous avez le droit de partager. L’assistant affiche l’extrait exact avec son lien, sans ajouter d’affirmations.",

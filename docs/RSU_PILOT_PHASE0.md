@@ -250,6 +250,18 @@ The [follow-up outcome validator](../src/domain/programme/rsu-action-outcome.ts)
 
 The [synthetic outcome tests](../tests/rsu-action-outcome.test.ts) verify accepted comparisons and rejection of overlapping windows, mismatched versions, unapproved pairs and withheld or out-of-organization findings. The institutional workflow still needs to schedule approved follow-up windows, persist action delivery and joint reviews, and restrict access to outcomes to the approved report audience.
 
+### Starter Wellbeing Guide source review
+
+The RSU pilot draft links to three editable starter drafts in **Approved resources**. They are intended for adult staff and propose English text and global applicability. A reviewer checks the cited edition, wording, audience, permission to share and referral instructions before setting the review date and approving an entry. The existing form records the approving account, approval time and review deadline. Keep the named content owner and source edition in the RSU review record.
+
+| Draft | Source checked on 2 December 2026 | Review scope |
+| --- | --- | --- |
+| Workplace pressures and workload | [WHO Mental health at work, 15 September 2026](https://www.who.int/news-room/fact-sheets/detail/mental-health-at-work) | Check the wording on workload, working hours and staff involvement. Confirm the applicable RSU procedure before giving a local route. |
+| Finding tools for everyday stress | [WHO Doing What Matters in Times of Stress, 29 April 2020](https://www.who.int/publications/i/item/9789240003927) | Link to the publisher's illustrated guide and audio sources. Confirm any proposed reuse before copying or adapting materials. |
+| Routines that can support sleep | [CDC About Sleep, 15 May 2024](https://www.cdc.gov/sleep/about/index.html) | Review the general suggestions for regular sleep, a quiet environment and caffeine. Keep any local referral separate from the source summary. |
+
+Pay, harassment, counselling confidentiality and pilot privacy need their own approved RSU policy or notice. Use the [directory review](./RSU_SUPPORT_DIRECTORY_REVIEW.md) for current service details. The starter drafts mention general referral options and leave local contact details to that workflow.
+
 ## Pilot verification matrix
 
 | Requirement | Evidence required before launch |
