@@ -11,12 +11,12 @@ type FacultyDefinition = {
   departmentCodes: readonly string[];
 };
 
-type CountPolicy = {
+export type RsuReportCountPolicy = {
   minimumValidSubmissions: number;
   faculties: readonly FacultyDefinition[];
 };
 
-type WaveObservation = MetricObservation & {
+export type RsuWaveObservation = MetricObservation & {
   validMetricCodes: readonly string[];
 };
 
@@ -34,7 +34,7 @@ type CandidateCount = ReportCell & { validSubmissions: number | null };
  */
 export function prepareRsuDisclosureCandidate(
   observations: readonly MetricObservation[],
-  policy: CountPolicy,
+  policy: RsuReportCountPolicy,
 ): { status: "REQUIRES_DISCLOSURE_REVIEW"; cells: CandidateCount[] } {
   const prepareCells = createCountReview(observations, policy);
   return { status: "REQUIRES_DISCLOSURE_REVIEW", cells: prepareCells(() => true) };
@@ -46,14 +46,14 @@ export function prepareRsuDisclosureCandidate(
  * The order of metricCodes is fixed by the candidate policy before review.
  */
 export function prepareRsuWaveDisclosureCandidate(
-  observations: readonly WaveObservation[],
-  policy: CountPolicy & { metricCodes: readonly string[] },
+  observations: readonly RsuWaveObservation[],
+  policy: RsuReportCountPolicy & { metricCodes: readonly string[] },
 ): {
   status: "REQUIRES_DISCLOSURE_REVIEW";
   submissionCounts: CandidateCount[];
   metricCounts: { metricCode: string; cells: CandidateCount[] }[];
 } {
-  const metrics = new Map<string, Set<WaveObservation>>();
+  const metrics = new Map<string, Set<RsuWaveObservation>>();
   for (const code of policy.metricCodes) {
     if (!code || metrics.has(code)) throw new Error("Invalid report metric codes.");
     metrics.set(code, new Set());
@@ -85,7 +85,7 @@ export function prepareRsuWaveDisclosureCandidate(
 
 function createCountReview<Observation extends MetricObservation>(
   observations: readonly Observation[],
-  policy: CountPolicy,
+  policy: RsuReportCountPolicy,
 ) {
   const { minimumValidSubmissions: minimum, faculties } = policy;
   if (!Number.isSafeInteger(minimum) || minimum < 2) {
