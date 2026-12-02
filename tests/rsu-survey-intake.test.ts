@@ -1,5 +1,6 @@
 import { describe, expect, it, vi } from "vitest";
-import { acceptRsuSurveyRequest } from "@/lib/rsu-pilot/survey-intake";
+import { acceptRsuSurveyRequest, type RsuIntakeWrite } from "@/lib/rsu-pilot/survey-intake";
+import { protectRsuRetryReceipt } from "@/lib/rsu-pilot/retry-receipt";
 
 const reference = "shared-reference";
 const campaign = {
@@ -142,5 +143,33 @@ describe("RSU survey intake boundary", () => {
     const reply = await acceptRsuSurveyRequest(post(), reference, intake);
     expect(reply.status).toBe(503);
     expect(await reply.json()).toEqual({ error: "intake_unavailable" });
+  });
+});
+
+describe("RSU retry protection", () => {
+  const write: RsuIntakeWrite = {
+    campaignId: campaign.id, attemptKey,
+    submission: { ...submission, answers: [{ itemCode: "item", response: { status: "answered", optionCodes: ["yes"] } }] },
+  };
+  const keys = { locatorKey: Buffer.alloc(32, 1), comparisonKey: Buffer.alloc(32, 2) };
+
+  it("binds the locator to the campaign and the comparison to both recorded versions", () => {
+    const original = protectRsuRetryReceipt(write, keys);
+    expect(original.locator).toHaveLength(32);
+    expect(original.comparison).toHaveLength(32);
+    expect(protectRsuRetryReceipt(write, keys)).toEqual(original);
+    const otherCampaign = protectRsuRetryReceipt({ ...write, campaignId: "other-campaign" }, keys);
+    expect(otherCampaign.locator).not.toEqual(original.locator);
+    expect(otherCampaign.comparison).not.toEqual(original.comparison);
+    for (const versions of [{ noticeVersion: "notice-new" }, { questionnaireVersion: "questionnaire-new" }]) {
+      const updated = protectRsuRetryReceipt({ ...write, submission: { ...write.submission, ...versions } }, keys);
+      expect(updated.locator).toEqual(original.locator);
+      expect(updated.comparison).not.toEqual(original.comparison);
+    }
+  });
+
+  it("requires distinct 32-byte key material", () => {
+    expect(() => protectRsuRetryReceipt(write, { ...keys, comparisonKey: keys.locatorKey })).toThrow("Invalid RSU receipt key configuration.");
+    expect(() => protectRsuRetryReceipt(write, { ...keys, locatorKey: Buffer.alloc(31) })).toThrow("Invalid RSU receipt key configuration.");
   });
 });

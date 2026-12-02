@@ -66,6 +66,10 @@ Vercel promoted commit `7357460` after these checks and confirmed both productio
 
 The 2 December 2026 preflight establishes a baseline for D-01. Rehearse the pilot route, intake and final notice with synthetic submissions in an isolated deployment that matches the intended hosting configuration.
 
+The user selected the existing `sweep-care-ai` Vercel setup for the anonymous survey privacy assessment. Fresh header-only requests to both production aliases returned HTTP 200, a Vercel request identifier and private `no-store` caching. Neither response set a cookie. This check covers the current public home page. [Production site](https://careai.sweepacademy.org) · [Vercel alias](https://sweep-care-ai.vercel.app)
+
+The signed-in app uses cookies for session refresh. A fresh home-page request gives no evidence about cookies sent from a signed-in browser. A shared survey path on either current app origin can receive that origin's cookies before application middleware runs. The candidate test must establish whether a separate survey origin within the Vercel setup is needed, and verify what Vercel or Supabase retains for synthetic guest and signed-in requests. Vercel documents plan-dependent runtime retention and request metadata. Record the effective project retention and access during the candidate review. [Session middleware](../src/lib/supabase/proxy.ts) · [Vercel runtime logs](https://vercel.com/docs/logs/runtime)
+
 | Area | Observed baseline | Evidence needed from the release candidate |
 | --- | --- | --- |
 | Guest browser and app routing | The existing guest directory bypasses Supabase session refresh, sets `Referrer-Policy: no-referrer`, and uses a server-side public RPC with session persistence disabled. The shared root layout reads the `sweep-locale` cookie. The language control writes it with path `/`. | Compare fresh and signed-in browser sessions on the intended survey host. Check cookies sent to the platform and any `Set-Cookie` responses, browser storage, cache, referrers, and outbound request metadata. Decide whether the pilot needs a separate host or other boundary so identity credentials never reach survey handling. |

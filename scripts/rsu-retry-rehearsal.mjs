@@ -61,7 +61,7 @@ async function counts(connection, campaign) {
   return row;
 }
 
-export async function rehearseRsuRetries(connectionString) {
+export async function rehearseRsuRetries(connectionString, verifyIntake) {
   const target = new URL(connectionString);
   if (target.protocol !== "postgresql:" || !["127.0.0.1", "localhost"].includes(target.hostname) ||
       target.port !== "54322" || target.search) {
@@ -76,7 +76,7 @@ export async function rehearseRsuRetries(connectionString) {
   try {
     await second.connect();
     await second.query("set default_transaction_isolation = 'read committed'");
-    await first.query(readFileSync(new URL("../supabase/tests/rsu_retry_rehearsal.sql", import.meta.url), "utf8"));
+    await first.query(readFileSync("supabase/tests/rsu_retry_rehearsal.sql", "utf8"));
     installed = true;
 
     const primary = randomUUID();
@@ -128,6 +128,7 @@ export async function rehearseRsuRetries(connectionString) {
     assert.deepEqual(permissions.rows, ["anon", "authenticated"].map((role_name) => ({
       role_name, schema_access: false, answer_read: false, receipt_read: false, intake_execute: false,
     })));
+    await verifyIntake(first, second);
   } finally {
     try {
       await first.query("rollback");

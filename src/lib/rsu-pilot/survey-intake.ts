@@ -4,7 +4,7 @@ import {
 } from "@/domain/assessment/rsu-survey-submission";
 import { privateNoStoreJson } from "@/lib/http/private-response";
 
-type IntakeWrite = {
+export type RsuIntakeWrite = {
   campaignId: string;
   attemptKey: string;
   submission: ValidatedRsuSurveySubmission;
@@ -21,7 +21,7 @@ type SurveyIntake = {
   maxBodyBytes: number;
   loadOpenCampaign: (reference: string) => Promise<{ id: string; definition: unknown } | null>;
   /** Recheck state and versions while atomically processing the answer and retry receipt. */
-  writeSubmission: (write: IntakeWrite) => Promise<WriteOutcome>;
+  writeSubmission: (write: RsuIntakeWrite) => Promise<WriteOutcome>;
 };
 
 type IntakeError =
