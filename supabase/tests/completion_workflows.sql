@@ -286,5 +286,100 @@ do $$declare v_blocked boolean:=false;begin
   if not v_blocked then raise exception 'FAIL: submitted answers mutable';end if;
   if not exists(select 1 from public.sweep_audit_events where resource_type='assessment_submission' and tenant_id=current_setting('sweep_test.tenant')::uuid) then raise exception 'FAIL: submission audit missing';end if;
 end $$;
+
+-- Candidate artifacts are fixed, tenant-bound aggregates, available only to assigned reviewers.
+do $$
+declare
+  v_tenant uuid := current_setting('sweep_test.tenant')::uuid;
+  v_snapshot uuid := gen_random_uuid();
+  v_campaign uuid := gen_random_uuid();
+  v_body jsonb := '{"submissionCounts":[{"scope":"rsu","validSubmissions":75},{"scope":"faculty","facultyCode":"test-faculty","validSubmissions":null}],"metricCounts":[{"metricCode":"exposure","cells":[{"scope":"rsu","validSubmissions":60},{"scope":"faculty","facultyCode":"test-faculty","validSubmissions":null}]}],"metricDistributions":[{"metricCode":"exposure","categoryCodes":["yes","no"],"cells":[{"scope":"rsu","counts":[30,30]},{"scope":"faculty","facultyCode":"test-faculty","counts":null}]}]}'::jsonb;
+  v_invalid jsonb;
+begin
+  perform set_config('sweep_test.rsu_candidate', v_snapshot::text, true);
+  if private.sweep_save_rsu_report_candidate(v_tenant, v_snapshot, 1, v_campaign, 'notice-1', 'instrument-2', 'policy-3', v_body) is distinct from 'saved' then
+    raise exception 'FAIL: report candidate unavailable';
+  end if;
+  if private.sweep_save_rsu_report_candidate(v_tenant, v_snapshot, 1, v_campaign, 'notice-1', 'instrument-2', 'policy-3', v_body) is distinct from 'already_saved' then
+    raise exception 'FAIL: report candidate retry failed';
+  end if;
+  if private.sweep_save_rsu_report_candidate(v_tenant, v_snapshot, 1, v_campaign, 'notice-1', 'instrument-2', 'policy-4', v_body) is distinct from 'conflict' then
+    raise exception 'FAIL: report candidate permitted a conflicting retry';
+  end if;
+  if (select count(*) from private.sweep_rsu_report_candidates where tenant_id = v_tenant and id = v_snapshot) <> 1 then
+    raise exception 'FAIL: expected one report candidate';
+  end if;
+  for v_invalid in select unnest(array[
+    v_body || '{"answers":[]}'::jsonb,
+    jsonb_set(v_body, '{submissionCounts,0,validSubmissions}', '14'),
+    jsonb_set(v_body, '{metricCounts,0,cells,1,validSubmissions}', '15'),
+    jsonb_set(v_body, '{metricDistributions,0,cells,0,counts}', '[20,30]'),
+    jsonb_set(v_body, '{metricDistributions,0,cells,1}', '{"scope":"faculty","facultyCode":"other-faculty","counts":null}'),
+    jsonb_set(v_body, '{submissionCounts,0,participantId}', '"unexpected"')
+  ]) loop
+    begin
+      perform private.sweep_save_rsu_report_candidate(v_tenant, gen_random_uuid(), 1, v_campaign, 'notice-1', 'instrument-2', 'policy-3', v_invalid);
+      raise exception 'FAIL: unsuitable candidate body saved';
+    exception when check_violation then null;
+    end;
+  end loop;
+  begin
+    update private.sweep_rsu_report_candidates set policy_version = 'rewrite' where tenant_id = v_tenant and id = v_snapshot;
+    raise exception 'FAIL: saved report candidate can be rewritten';
+  exception when sqlstate '55000' then null;
+  end;
+  insert into private.sweep_rsu_report_reviewers(tenant_id, user_id) values
+    (v_tenant, current_setting('sweep_test.pro')::uuid),
+    (current_setting('sweep_test.other')::uuid, current_setting('sweep_test.hr')::uuid);
+  if has_function_privilege('anon', 'public.sweep_read_rsu_report_candidate(uuid,uuid)', 'execute')
+    or has_function_privilege('authenticated', 'private.sweep_save_rsu_report_candidate(uuid,uuid,integer,uuid,text,text,text,jsonb)', 'execute')
+    or has_table_privilege('authenticated', 'private.sweep_rsu_report_candidates', 'select')
+    or has_table_privilege('authenticated', 'private.sweep_rsu_report_reviewers', 'insert') then
+    raise exception 'FAIL: report privileges bypass the review API';
+  end if;
+end $$;
+
+set local role authenticated;
+do $$
+declare
+  v_actor text;
+  v_tenant uuid := current_setting('sweep_test.tenant')::uuid;
+  v_snapshot uuid := current_setting('sweep_test.rsu_candidate')::uuid;
+  v_copy jsonb;
+begin
+  foreach v_actor in array array[current_setting('sweep_test.admin'),current_setting('sweep_test.hr')] loop
+    perform set_config('request.jwt.claims', jsonb_build_object('sub',v_actor,'role','authenticated')::text, true);
+    if public.sweep_read_rsu_report_candidate(v_tenant, v_snapshot) is not null then
+      raise exception 'FAIL: unassigned administrator or reviewer from another organization can read';
+    end if;
+  end loop;
+  perform set_config('request.jwt.claims', jsonb_build_object('sub',current_setting('sweep_test.pro'),'role','authenticated')::text, true);
+  v_copy := public.sweep_read_rsu_report_candidate(v_tenant, v_snapshot);
+  if (v_copy ->> 'status') is distinct from 'REQUIRES_DISCLOSURE_REVIEW'
+    or (v_copy ->> 'snapshotId') is distinct from v_snapshot::text
+    or (v_copy #> '{body,metricDistributions,0,cells,0,counts}') is distinct from '[30,30]'::jsonb
+    or (v_copy #> '{body,submissionCounts,1,validSubmissions}') is distinct from 'null'::jsonb then
+    raise exception 'FAIL: assigned reviewer cannot read the exact candidate and its hidden cells';
+  end if;
+end $$;
+
+reset role;
+update public.sweep_memberships set is_active = false
+  where tenant_id = current_setting('sweep_test.tenant')::uuid and user_id = current_setting('sweep_test.pro')::uuid;
+set local role authenticated;
+do $$begin
+  if public.sweep_read_rsu_report_candidate(current_setting('sweep_test.tenant')::uuid, current_setting('sweep_test.rsu_candidate')::uuid) is not null then
+    raise exception 'FAIL: inactive reviewer can still read the candidate';
+  end if;
+end $$;
+
+reset role;
+do $$begin
+  if (select count(*) from public.sweep_audit_events where action = 'RSU_REPORT_CANDIDATE_READ'
+    and tenant_id = current_setting('sweep_test.tenant')::uuid and actor_id = current_setting('sweep_test.pro')::uuid
+    and resource_id = current_setting('sweep_test.rsu_candidate') and details = '{}'::jsonb) <> 1 then
+    raise exception 'FAIL: expected one candidate access audit without report data';
+  end if;
+end $$;
 rollback;
 select 'PASS: consent withdrawal, scoring, duplicate rejection, role boundaries, tenant isolation, immutable results, audits, last-admin protection, trainer review/attendance and verified-email invitations' as result;
