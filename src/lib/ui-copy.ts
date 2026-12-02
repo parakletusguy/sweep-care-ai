@@ -3,6 +3,29 @@ import type { Locale } from "./locale";
 /** Reviewed interface copy only. Assessment questions and source excerpts are
  * intentionally excluded: translating them does not validate an instrument. */
 export const uiTranslations = {
+  "Disclosure decisions": ["Décisions sur la confidentialité", "Decisiones sobre la divulgación"],
+  "Privacy lead": ["Responsable de la confidentialité", "Responsable de privacidad"],
+  "Methods reviewer": ["Responsable de la révision méthodologique", "Revisor de metodología"],
+  "Awaiting decision": ["Décision en attente", "Decisión pendiente"],
+  "Changes requested": ["Modifications demandées", "Cambios solicitados"],
+  "The disclosure decision could not be saved.": ["La décision n’a pas pu être enregistrée.", "No se pudo guardar la decisión."],
+  "A disclosure decision is already recorded for this review.": [
+    "Une décision est déjà enregistrée pour cet examen.",
+    "Ya se registró una decisión para esta revisión.",
+  ],
+  "Your decision on this snapshot": ["Votre décision concernant cette copie", "Tu decisión sobre esta copia"],
+  "Approve for sponsor review": ["Approuver pour examen par le commanditaire", "Aprobar para revisión del patrocinador"],
+  "Request changes": ["Demander des modifications", "Solicitar cambios"],
+  "I reviewed this saved snapshot and understand that my decision is final for this copy.": [
+    "J’ai examiné cette copie et je comprends que ma décision est définitive pour cette copie.",
+    "Revisé esta copia y entiendo que mi decisión es definitiva para esta versión.",
+  ],
+  "Save disclosure decision": ["Enregistrer la décision sur la confidentialité", "Guardar la decisión sobre la divulgación"],
+  "The Vice-Chancellor makes the separate publication decision.": [
+    "Le vice-chancelier prend la décision de publier lors d’une étape distincte.",
+    "El vicerrector toma la decisión de publicar en una etapa aparte.",
+  ],
+  "Disclosure decision status is unavailable.": ["L’état de la décision est indisponible.", "El estado de la decisión no está disponible."],
   "Choose an organization": ["Choisir une organisation", "Elige una organización"],
   "View report review copies": ["Voir les copies de rapports à examiner", "Ver las copias de informes para revisión"],
   "Recent report review copies": ["Copies récentes de rapports à examiner", "Copias recientes de informes para revisión"],

@@ -6,6 +6,24 @@ const date = z.string().datetime({ offset: true });
 const count = z.number().int().min(15).max(Number.MAX_SAFE_INTEGER);
 const revision = z.number().int().positive();
 
+const reviewRole = z.enum(["PRIVACY_LEAD", "METHODS_REVIEWER"]);
+const reviewDecision = z.enum(["APPROVE", "REQUEST_CHANGES"]);
+
+export const disclosureStatus = z.object({
+  reviewRole: reviewRole.nullable(),
+  privacyDecision: reviewDecision.nullable(),
+  methodsDecision: reviewDecision.nullable(),
+  hasDecided: z.boolean(),
+}).strict();
+
+export const disclosureDecisionInput = z.object({
+  tenantId: reportId,
+  snapshotId: reportId,
+  role: reviewRole,
+  decision: reviewDecision,
+  confirmed: z.literal("on"),
+});
+
 export const reportIndex = z.array(z.object({
   snapshot_id: reportId,
   review_revision: revision,

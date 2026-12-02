@@ -4,7 +4,8 @@ import { WorkspaceShell } from "@/components/workspace-shell";
 import { serverLocale } from "@/lib/server-locale";
 import type { uiText } from "@/lib/ui-copy";
 import { tenantName, workspaceContext } from "@/lib/workspace";
-import { reportId, reportSnapshot } from "../../rsu-report-data";
+import { disclosureStatus, reportId, reportSnapshot } from "../../rsu-report-data";
+import { DisclosureReview } from "./disclosure-review";
 
 export const dynamic = "force-dynamic";
 export const metadata: Metadata = { robots: { index: false, follow: false }, referrer: "no-referrer" };
@@ -60,17 +61,22 @@ function CountTable({ title, headings, cells, t, locale }: {
 
 export default async function RsuReportReviewPage({ params, searchParams }: {
   params: Promise<{ snapshotId: string }>;
-  searchParams: Promise<{ tenant?: string }>;
+  searchParams: Promise<{ tenant?: string; decision?: string }>;
 }) {
-  const [{ snapshotId }, { tenant }] = await Promise.all([params, searchParams]);
+  const [{ snapshotId }, { tenant, decision }] = await Promise.all([params, searchParams]);
   const [{ supabase, membership }, { locale, t }] = await Promise.all([workspaceContext(tenant), serverLocale()]);
   const tenantId = reportId.safeParse(tenant);
   const snapshot = reportId.safeParse(snapshotId);
-  const reply = tenantId.success && snapshot.success && membership?.tenant_id === tenantId.data
-    ? await supabase.rpc("sweep_read_rsu_report_candidate", { p_tenant: tenantId.data, p_snapshot: snapshot.data })
-    : null;
+  const [reply, decisionReply] = tenantId.success && snapshot.success && membership?.tenant_id === tenantId.data
+    ? await Promise.all([
+        supabase.rpc("sweep_read_rsu_report_candidate", { p_tenant: tenantId.data, p_snapshot: snapshot.data }),
+        supabase.rpc("sweep_rsu_disclosure_status", { p_tenant: tenantId.data, p_snapshot: snapshot.data }),
+      ])
+    : [null, null];
   const parsed = reply && !reply.error ? reportSnapshot.safeParse(reply.data) : null;
-  const data = parsed?.success && parsed.data.snapshotId === snapshotId ? parsed.data : null;
+  const data = parsed?.success && parsed.data.snapshotId === snapshotId && tenantId.success
+    ? { ...parsed.data, tenantId: tenantId.data } : null;
+  const status = disclosureStatus.safeParse(decisionReply?.error ? null : decisionReply?.data);
   const date = new Intl.DateTimeFormat(locale, { dateStyle: "medium", timeZone: "Africa/Lagos" });
 
   return (
@@ -102,6 +108,8 @@ export default async function RsuReportReviewPage({ params, searchParams }: {
             <CountTable key={metricCode} title={`${t("Response distribution")} · ${metricCode}`}
               headings={categoryCodes} cells={cells} t={t} locale={locale} />
           ))}
+          <DisclosureReview status={status.success ? status.data : null} tenantId={data.tenantId}
+            snapshotId={data.snapshotId} result={decision} t={t} />
         </div>
       ) : <p className="panel">{t("This report review copy is unavailable.")}</p>}
     </WorkspaceShell>

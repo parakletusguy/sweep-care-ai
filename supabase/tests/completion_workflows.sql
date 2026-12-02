@@ -364,12 +364,59 @@ begin
 end $$;
 
 reset role;
+update private.sweep_rsu_report_reviewers set review_role = 'PRIVACY_LEAD'
+  where tenant_id = current_setting('sweep_test.tenant')::uuid and user_id = current_setting('sweep_test.pro')::uuid;
+insert into private.sweep_rsu_report_reviewers(tenant_id, user_id, review_role) values
+  (current_setting('sweep_test.tenant')::uuid, current_setting('sweep_test.admin')::uuid, 'METHODS_REVIEWER');
+
+set local role authenticated;
+do $$
+declare
+  v_tenant uuid := current_setting('sweep_test.tenant')::uuid;
+  v_snapshot uuid := current_setting('sweep_test.rsu_candidate')::uuid;
+  v_status jsonb;
+begin
+  perform set_config('request.jwt.claims', jsonb_build_object('sub',current_setting('sweep_test.hr'),'role','authenticated')::text,true);
+  if public.sweep_rsu_disclosure_status(v_tenant, v_snapshot) is not null
+    or public.sweep_record_rsu_disclosure_decision(v_tenant, v_snapshot, 'PRIVACY_LEAD', 'APPROVE') is distinct from 'unavailable' then
+    raise exception 'FAIL: other organization sees or records a disclosure decision';
+  end if;
+  perform set_config('request.jwt.claims', jsonb_build_object('sub',current_setting('sweep_test.pro'),'role','authenticated')::text,true);
+  if public.sweep_record_rsu_disclosure_decision(v_tenant, v_snapshot, 'METHODS_REVIEWER', 'APPROVE') is distinct from 'unavailable' then
+    raise exception 'FAIL: privacy lead impersonated methods reviewer';
+  end if;
+  if public.sweep_record_rsu_disclosure_decision(v_tenant, v_snapshot, 'PRIVACY_LEAD', 'APPROVE') is distinct from 'recorded' then
+    raise exception 'FAIL: privacy decision unavailable';
+  end if;
+  if public.sweep_record_rsu_disclosure_decision(v_tenant, v_snapshot, 'PRIVACY_LEAD', 'APPROVE') is distinct from 'already_recorded' then
+    raise exception 'FAIL: identical review decision retry failed';
+  end if;
+  if public.sweep_record_rsu_disclosure_decision(v_tenant, v_snapshot, 'PRIVACY_LEAD', 'REQUEST_CHANGES') is distinct from 'conflict' then
+    raise exception 'FAIL: a conflicting decision replaced the original';
+  end if;
+  perform set_config('request.jwt.claims', jsonb_build_object('sub',current_setting('sweep_test.admin'),'role','authenticated')::text,true);
+  if public.sweep_record_rsu_disclosure_decision(v_tenant, v_snapshot, 'METHODS_REVIEWER', 'REQUEST_CHANGES') is distinct from 'recorded' then
+    raise exception 'FAIL: methods decision unavailable';
+  end if;
+  v_status := public.sweep_rsu_disclosure_status(v_tenant, v_snapshot);
+  if v_status is distinct from '{"reviewRole":"METHODS_REVIEWER","privacyDecision":"APPROVE","methodsDecision":"REQUEST_CHANGES","hasDecided":true}'::jsonb then
+    raise exception 'FAIL: status does not preserve both independent decisions';
+  end if;
+  perform set_config('request.jwt.claims', jsonb_build_object('sub',current_setting('sweep_test.pro'),'role','authenticated')::text,true);
+end $$;
+
+reset role;
 update public.sweep_memberships set is_active = false
   where tenant_id = current_setting('sweep_test.tenant')::uuid and user_id = current_setting('sweep_test.pro')::uuid;
 set local role authenticated;
 do $$begin
   if public.sweep_read_rsu_report_candidate(current_setting('sweep_test.tenant')::uuid, current_setting('sweep_test.rsu_candidate')::uuid) is not null then
     raise exception 'FAIL: inactive reviewer can still read the candidate';
+  end if;
+  if public.sweep_rsu_disclosure_status(current_setting('sweep_test.tenant')::uuid, current_setting('sweep_test.rsu_candidate')::uuid) is not null
+    or public.sweep_record_rsu_disclosure_decision(current_setting('sweep_test.tenant')::uuid, current_setting('sweep_test.rsu_candidate')::uuid,
+      'PRIVACY_LEAD', 'APPROVE') is distinct from 'unavailable' then
+    raise exception 'FAIL: inactive reviewer still has decision access';
   end if;
 end $$;
 
@@ -379,6 +426,12 @@ do $$begin
     and tenant_id = current_setting('sweep_test.tenant')::uuid and actor_id = current_setting('sweep_test.pro')::uuid
     and resource_id = current_setting('sweep_test.rsu_candidate') and details = '{}'::jsonb) <> 1 then
     raise exception 'FAIL: expected one candidate access audit without report data';
+  end if;
+  if (select count(*) from public.sweep_audit_events where action = 'RSU_DISCLOSURE_DECISION_RECORDED'
+    and tenant_id = current_setting('sweep_test.tenant')::uuid
+    and resource_id = current_setting('sweep_test.rsu_candidate')
+    and details in ('{"reviewRole":"PRIVACY_LEAD","decision":"APPROVE"}'::jsonb,'{"reviewRole":"METHODS_REVIEWER","decision":"REQUEST_CHANGES"}'::jsonb)) <> 2 then
+    raise exception 'FAIL: missing or duplicate disclosure decision audits';
   end if;
 end $$;
 rollback;

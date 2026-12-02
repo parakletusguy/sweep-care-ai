@@ -756,7 +756,7 @@ test("only assigned reviewers can open an immutable RSU report snapshot", async 
     [organization, accounts.WELLBEING_PROFESSIONAL.id, accounts.ORG_ADMIN.id]);
   await database.query("insert into public.sweep_rsu_pilot_drafts (tenant_id,title) values ($1,'Report review fixture')", [organization]);
   await database.query("insert into public.sweep_rsu_pilot_review_copies (tenant_id,revision,title,description) values ($1,1,'Report review fixture','')", [organization]);
-  await database.query("insert into private.sweep_rsu_report_reviewers (tenant_id,user_id) values ($1,$2)",
+  await database.query("insert into private.sweep_rsu_report_reviewers (tenant_id,user_id,review_role) values ($1,$2,'PRIVACY_LEAD')",
     [organization, accounts.WELLBEING_PROFESSIONAL.id]);
   await database.query("select private.sweep_save_rsu_report_candidate($1,$2,1,$3,'notice-1','instrument-2','policy-3',$4)",
     [organization, snapshot, randomUUID(), JSON.stringify({
@@ -793,6 +793,14 @@ test("only assigned reviewers can open an immutable RSU report snapshot", async 
     await expect(distribution.getByRole("row", { name: "RSU-wide 30 30" })).toBeVisible();
     await expect(distribution.getByText("Withheld", { exact: true })).toBeVisible();
     expect(await reviewer.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth)).toBe(true);
+    const decisions = reviewer.getByRole("region", { name: "Disclosure decisions" });
+    await expect(decisions.getByText("Awaiting decision", { exact: true })).toHaveCount(2);
+    await decisions.getByRole("radio", { name: "Approve for sponsor review" }).check();
+    await decisions.getByRole("checkbox", { name: /I reviewed this saved snapshot/ }).check();
+    await decisions.getByRole("button", { name: "Save disclosure decision" }).click();
+    await expect(decisions.getByText("Approved", { exact: true })).toBeVisible();
+    await expect(decisions.getByText("Awaiting decision", { exact: true })).toHaveCount(1);
+    await expect(decisions.getByRole("button", { name: "Save disclosure decision" })).toHaveCount(0);
 
     const other = await otherContext.newPage();
     other.setDefaultTimeout(10_000);
@@ -811,7 +819,8 @@ test("only assigned reviewers can open an immutable RSU report snapshot", async 
     await expect(reviewer.getByText("This report review copy is unavailable.")).toBeVisible();
     const audit = await database.query("select actor_id, details from public.sweep_audit_events where tenant_id = $1 and resource_id = $2 and action = 'RSU_REPORT_CANDIDATE_READ'",
       [organization, snapshot]);
-    expect(audit.rows).toEqual([{ actor_id: accounts.WELLBEING_PROFESSIONAL.id, details: {} }]);
+    expect(audit.rows.length).toBeGreaterThanOrEqual(2);
+    for (const row of audit.rows) expect(row).toEqual({ actor_id: accounts.WELLBEING_PROFESSIONAL.id, details: {} });
   } finally {
     await Promise.all([reviewerContext.close(), otherContext.close()]);
   }
