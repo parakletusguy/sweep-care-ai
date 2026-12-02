@@ -189,7 +189,7 @@ export default async function ResourcePage({
             />
           </label>
           <label className="block text-sm">
-            {t("Approved excerpt")}
+            {t("Approved resource text")}
             <textarea
               className="field"
               name="excerpt"

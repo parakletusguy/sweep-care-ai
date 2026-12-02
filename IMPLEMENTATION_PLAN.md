@@ -27,7 +27,8 @@ Check an item when its evidence is verified. Items marked **In progress** are un
 
 - [x] Verify member and guest directory access, public listing approval and withdrawal, and the support link in the participant rehearsal.
 - [ ] **RSU decision** Verify service contacts, hours, eligibility, and accessibility, then approve the exact public listings. [Directory review](./docs/RSU_SUPPORT_DIRECTORY_REVIEW.md)
-- [ ] **In progress** Review, add, and test the RSU starter Guide content and citations, including unavailable and withdrawn sources. The editable drafts are ready for RSU editorial review. [Starter source review](./docs/RSU_PILOT_PHASE0.md#starter-wellbeing-guide-source-review)
+- [x] Prepare three cited starter Guide drafts. Verify in the isolated app that a draft appears in search only after approval, links to the original source, and is omitted from new searches after withdrawal. [Starter source review](./docs/RSU_PILOT_PHASE0.md#starter-wellbeing-guide-source-review) · [Browser verification](https://github.com/parakletusguy/sweep-care-ai/actions/runs/46908299820)
+- [ ] **RSU decision** Confirm the Guide content owner, approve exact starter answers and review dates, and supply the staff policies and service wording for institutional questions. Then add approved entries and verify them on the intended host.
 
 ### Phase 3 · Protected reporting and action planning
 

@@ -750,9 +750,9 @@ export const uiTranslations = {
   "Tell me more": ["En savoir plus", "Dime más"],
   You: ["Vous", "Tú"],
   Assistant: ["Assistant", "Asistente"],
-  "Original source text · not translated": [
-    "Texte source original · non traduit",
-    "Texto original · sin traducir",
+  "Reviewed resource text": [
+    "Texte de ressource vérifié",
+    "Texto de recurso revisado",
   ],
   Approved: ["Approuvé", "Aprobado"],
   Source: ["Source", "Fuente"],
@@ -1021,7 +1021,7 @@ export const uiTranslations = {
     "URL de la source originale",
     "URL de la fuente original",
   ],
-  "Approved excerpt": ["Extrait approuvé", "Extracto aprobado"],
+  "Approved resource text": ["Texte de ressource approuvé", "Texto de recurso aprobado"],
   "Topic tags": ["Mots-clés", "Etiquetas del tema"],
   "For example: sleep, work, stress": [
     "Par exemple : sommeil, travail, stress",

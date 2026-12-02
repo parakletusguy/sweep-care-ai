@@ -493,6 +493,7 @@ test("assistant follows sources, remembers a topic and refuses unsafe requests",
   await expect(
     page.getByRole("link", { name: "Test sleep resource" }),
   ).toHaveCount(1);
+  await expect(page.getByText("Reviewed resource text", { exact: true })).toBeVisible();
   await page.getByRole("button", { name: "Tell me more" }).click();
   await expect(
     page.getByRole("link", { name: "Test sleep resource" }),

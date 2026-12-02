@@ -140,11 +140,11 @@ export function ResourceAssistant({
                   </a>
                 </h3>
                 <p className="muted mt-2">
-                  {t("Original source text · not translated")}
+                  {t("Reviewed resource text")}
                 </p>
-                <blockquote className="mt-3 whitespace-pre-wrap border-l-2 border-teal-300 pl-4 text-sm leading-7">
+                <p lang={r.language_code} className="mt-3 whitespace-pre-wrap border-l-2 border-teal-300 pl-4 text-sm leading-7">
                   {r.excerpt}
-                </blockquote>
+                </p>
                 {r.referral_instructions ? (
                   <p className="muted mt-3 whitespace-pre-wrap">
                     <span className="font-semibold">

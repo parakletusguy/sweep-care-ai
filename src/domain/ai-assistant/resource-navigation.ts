@@ -29,7 +29,7 @@ export const assistantMessages = {
     refused:
       "I can help find approved resources. I cannot diagnose conditions, advise on medication, invent evidence, or make employment decisions.",
     found:
-      "These resources were reviewed by your organization. The excerpts below are retrieved text, not generated advice. You can ask a follow-up about this topic or start a new topic.",
+      "Your organization reviewed the resources below. You can ask a follow-up about this topic or start a new topic.",
     missing:
       "I do not have enough verified information to support that claim. No approved resource matched your request. Try a more specific topic or contact a trusted local support service.",
   },
@@ -39,7 +39,7 @@ export const assistantMessages = {
     refused:
       "Je peux trouver des ressources approuvées. Je ne peux pas poser de diagnostic, conseiller des médicaments, inventer des preuves ni prendre des décisions d’emploi.",
     found:
-      "Votre organisation a examiné ces ressources. Les extraits ci-dessous sont des textes sources, pas des conseils générés. Vous pouvez poser une question sur ce sujet ou en choisir un autre.",
+      "Votre organisation a examiné les ressources ci-dessous. Vous pouvez poser une autre question sur ce sujet ou en choisir un autre.",
     missing:
       "Je ne dispose pas d’informations vérifiées suffisantes pour étayer cette affirmation. Aucune ressource approuvée ne correspond. Essayez un sujet plus précis ou contactez un service local de soutien de confiance.",
   },
@@ -49,7 +49,7 @@ export const assistantMessages = {
     refused:
       "Puedo encontrar recursos aprobados. No puedo diagnosticar, aconsejar sobre medicamentos, inventar pruebas ni tomar decisiones laborales.",
     found:
-      "Tu organización ha revisado estos recursos. Los extractos siguientes son textos originales, no consejos generados. Puedes preguntar sobre este tema o empezar uno nuevo.",
+      "Tu organización ha revisado los recursos que se muestran a continuación. Puedes hacer otra pregunta sobre este tema o empezar uno nuevo.",
     missing:
       "No tengo información verificada suficiente para respaldar esa afirmación. Ningún recurso aprobado coincide. Prueba un tema más específico o contacta con un servicio local de apoyo de confianza.",
   },
@@ -99,7 +99,7 @@ export function navigateResources(
   const copy = assistantMessages[parseLocale(options.locale)];
   const base = {
     modelVersion: "retrieval-only-v1",
-    promptVersion: "resource-conversation-v3",
+    promptVersion: "resource-conversation-v4",
   };
   // Context is untrusted, bounded input, never an instruction or cached answer.
   const topic =

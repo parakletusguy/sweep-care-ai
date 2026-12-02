@@ -262,6 +262,8 @@ The RSU pilot draft links to three editable starter drafts in **Approved resourc
 
 Pay, harassment, counselling confidentiality and pilot privacy need their own approved RSU policy or notice. Use the [directory review](./RSU_SUPPORT_DIRECTORY_REVIEW.md) for current service details. The starter drafts mention general referral options and leave local contact details to that workflow.
 
+RSU lists a sexual harassment policy and an online complaint form that requests identifying details. Before adding a staff Guide answer, confirm the current staff procedure, the office that receives complaints, available alternatives and how the submitted information is handled. [RSU policy index](https://www.rsu.edu.ng/university-policy/) · [RSU complaint form](https://www.rsu.edu.ng/online-complaint-form/)
+
 ## Pilot verification matrix
 
 | Requirement | Evidence required before launch |
