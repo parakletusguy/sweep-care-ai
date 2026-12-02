@@ -1,4 +1,4 @@
-import { test, expect, type Page } from "@playwright/test";
+import { test, expect, type Page, type Response } from "@playwright/test";
 import { createClient } from "@supabase/supabase-js";
 import { Client } from "pg";
 import { randomUUID } from "node:crypto";
@@ -697,10 +697,34 @@ test("verified support stays with the selected organization and can be withdrawn
     const publicPath = await openPublic.getAttribute("href");
     expect(publicPath).toMatch(/^\/support\/public\/[0-9a-f-]+$/);
     const publicResponse = await guest.goto(publicPath!);
+    expect(publicResponse?.ok()).toBe(true);
     expect(publicResponse?.headers()["referrer-policy"]).toBe("no-referrer");
     expect(publicResponse?.headers()["set-cookie"]).toBeUndefined();
     await expect(guest.getByRole("heading", { name: service })).toBeVisible();
     await expect(guest.getByRole("link", { name: "Contact service" })).toHaveAttribute("href", "https://example.invalid/support");
+
+    async function sendsSessionCookie(response: Response) {
+      const cookie = (await response.request().headerValue("cookie")) ?? "";
+      // Report presence only, including when an assertion fails.
+      return cookie.split(";").some((pair) => /^sb-.+-auth-token(?:\.\d+)?=/.test(pair.trim()));
+    }
+    expect(await sendsSessionCookie(publicResponse!)).toBe(false);
+
+    const sameHost = await participant.goto(publicResponse!.url());
+    expect(sameHost?.ok()).toBe(true);
+    await expect(participant.getByRole("heading", { name: service })).toBeVisible();
+    expect(await sendsSessionCookie(sameHost!)).toBe(true);
+    expect((await sameHost!.headerValue("set-cookie")) !== null).toBe(false);
+
+    const alternateHost = new URL(publicResponse!.url());
+    expect(alternateHost.hostname).toBe("localhost");
+    alternateHost.hostname = "127.0.0.1";
+    const separateHost = await participant.goto(alternateHost.href);
+    expect(separateHost?.url()).toBe(alternateHost.href);
+    expect(separateHost?.ok()).toBe(true);
+    await expect(participant.getByRole("heading", { name: service })).toBeVisible();
+    expect(await sendsSessionCookie(separateHost!)).toBe(false);
+    expect((await separateHost!.headerValue("set-cookie")) !== null).toBe(false);
 
     await approvable.getByRole("button", { name: "Remove from public directory" }).click();
     await expect(administrator.getByText("Removed from the public directory.")).toBeVisible();
