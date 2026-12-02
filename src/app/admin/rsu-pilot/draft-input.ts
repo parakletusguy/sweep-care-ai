@@ -1,12 +1,5 @@
 import { z } from "zod";
-
-const calendarDate = z.string().refine((value) => {
-  if (!/^\d{4}-\d{2}-\d{2}$/.test(value) || value < "0001-01-01" || value > "9999-12-17") {
-    return false;
-  }
-  const date = new Date(`${value}T00:00:00Z`);
-  return !Number.isNaN(date.valueOf()) && date.toISOString().slice(0, 10) === value;
-});
+import { calendarDate } from "@/lib/validation/calendar-date";
 
 export const pilotDraftRevisionInput = z.object({
   tenantId: z.string().uuid(),
@@ -20,5 +13,6 @@ export const pilotDraftInput = pilotDraftRevisionInput.extend({
   description: z.string().trim().max(1000),
   eligibilityText: z.string().trim().max(1000).optional(),
   privacyNotice: z.string().trim().max(8000).optional(),
-  opensOn: z.union([z.literal(""), calendarDate]).transform((value) => value || null),
+  opensOn: z.union([z.literal(""), calendarDate.refine((value) => value <= "9999-12-17")])
+    .transform((value) => value || null),
 });

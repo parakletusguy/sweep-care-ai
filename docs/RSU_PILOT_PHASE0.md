@@ -232,6 +232,12 @@ A metric can also define a distribution for a single-choice item in its valid ba
 
 Validate the [RSU faculty and department list](./RSU_FACULTY_DEPARTMENT_LIST.md) with the institution, including the handling of administrative departments and nonresponses. Confirm wave comparison rules and the named disclosure reviewers. Keep the separate academic and non-academic release in the disclosure review because combining it with another table can expose small groups.
 
+### Action planning from a released finding
+
+The [action draft validation](../src/domain/programme/rsu-action-draft.ts) requires a released finding and an active eligible owner resolved by an authorized server read for the same organization. The draft keeps the report release, finding, affected group, evidence reference, method note, valid submission count, and baseline measure together. It takes the proposed change, owner, budget with currency and integer minor units, milestones, target value and review date. The target uses the baseline's unit and measure version. Milestones must be due by the review date.
+
+The service creates a draft for review. The eventual database workflow must establish the release and eligible ownership, preserve the report reference, record the sponsor decision, and track milestones and approved follow-up measurements.
+
 ## Pilot verification matrix
 
 | Requirement | Evidence required before launch |
