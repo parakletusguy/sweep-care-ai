@@ -190,6 +190,8 @@ This is a candidate interface for privacy and engineering review. It follows the
 
 Use a random attempt key for one in-memory attempt and keep it out of URLs, logs and reports. Review a campaign-scoped receipt with protected request comparison material and no identity foreign keys. The privacy owner must approve any retry retention, collection timestamp granularity and deletion schedule. Prefer the least precise timestamps that meet the verified retention and reporting needs. A separate host review must verify cookies, real request logging, proxy metadata and monitoring retention before the partner can approve the public notice.
 
+The [hosting metadata baseline and rehearsal](./RSU_PILOT_READINESS.md#hosting-metadata-review-for-the-shared-link) records the observed Vercel, Supabase and guest-route boundaries and the evidence still needed for the survey candidate.
+
 ### Subgroup reporting release contract
 
 The first report design supports preapproved subgroups under 2B. Review a fixed set of outputs for each closed wave rather than giving report viewers unrestricted query access. Record the approved dimensions and category mappings before adding any subgroup field to the survey. Use broad category codes and offer an approved nonresponse option where appropriate. Keep the underlying rows outside the report access path.
