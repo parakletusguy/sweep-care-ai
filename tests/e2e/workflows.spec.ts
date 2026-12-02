@@ -266,6 +266,8 @@ test("an administrator can save a pilot draft without publishing a campaign", as
   await page.goto(`/admin?tenant=${tenant}`);
   await page.getByRole("link", { name: "RSU staff pilot draft" }).click();
   await expect(page.getByRole("heading", { name: "RSU staff pilot draft" })).toBeVisible();
+  const readiness = page.getByRole("region", { name: "Before publication" });
+  await expect(readiness.getByText("Select a saved review copy to check its dates and wording.")).toBeVisible();
 
   const title = page.getByLabel("Title", { exact: true });
   const draftNotice = page.getByRole("textbox", { name: "Draft privacy notice" });
@@ -281,6 +283,9 @@ test("an administrator can save a pilot draft without publishing a campaign", as
   await saveCopy.click();
   await expect(page.getByRole("status")).toHaveText("Review copy saved.");
   await expect(page.getByRole("heading", { name: "Synthetic RSU staff pilot" })).toBeVisible();
+  await expect(readiness.getByRole("heading", { name: "Saved revision 1" })).toBeVisible();
+  await expect(readiness.getByText("Saved in this revision", { exact: true })).toHaveCount(3);
+  await expect(readiness.getByText("No current public listings.")).toBeVisible();
   await saveCopy.click();
   await expect(page.getByRole("status")).toHaveText("A review copy already exists for this revision.");
 
@@ -289,6 +294,7 @@ test("an administrator can save a pilot draft without publishing a campaign", as
     await stale.goto(`/admin/rsu-pilot?tenant=${tenant}`);
     await expect(stale.getByLabel("Title", { exact: true })).toHaveValue("Synthetic RSU staff pilot");
     await title.fill("Updated synthetic staff pilot");
+    await page.getByRole("textbox", { name: "Who can take part?" }).fill("");
     await draftNotice.fill("Second draft notice for rehearsal.");
     const saveDraft = page.getByRole("button", { name: "Save pilot draft" });
     await saveDraft.click();
@@ -305,12 +311,16 @@ test("an administrator can save a pilot draft without publishing a campaign", as
   await saveCopy.click();
   await expect(page.getByRole("status")).toHaveText("Review copy saved.");
   await expect(page.getByRole("heading", { name: "Updated synthetic staff pilot" })).toBeVisible();
+  await expect(readiness.getByRole("heading", { name: "Saved revision 2" })).toBeVisible();
+  await expect(readiness.getByText("Missing from this revision", { exact: true })).toHaveCount(1);
   const noticePreview = page.getByRole("article").filter({
     has: page.getByRole("heading", { name: "Participant notice preview" }),
   });
   await expect(noticePreview.getByText("Second draft notice for rehearsal.", { exact: true })).toBeVisible();
   await page.getByRole("link", { name: "Revision 1" }).click();
   await expect(page.getByRole("heading", { name: "Synthetic RSU staff pilot" })).toBeVisible();
+  await expect(readiness.getByRole("heading", { name: "Saved revision 1" })).toBeVisible();
+  await expect(readiness.getByText("Saved in this revision", { exact: true })).toHaveCount(3);
   await expect(noticePreview.getByText("First draft notice for rehearsal.", { exact: true })).toBeVisible();
   await expect(noticePreview.getByText("Synthetic eligible staff", { exact: true })).toBeVisible();
   await expect(draftNotice).toHaveValue("Second draft notice for rehearsal.");
@@ -344,12 +354,47 @@ test("an administrator can save a pilot draft without publishing a campaign", as
     await other.goto(rehearsalUrl);
     await expect(other.getByRole("heading", { name: "This review copy is unavailable." })).toBeVisible();
     await expect(other.getByText("First draft notice for rehearsal.", { exact: true })).toHaveCount(0);
+    await other.goto(`/admin/rsu-pilot?tenant=${tenant}&review=1`);
+    await expect(other.getByText("An organization administrator role is required to edit pilot drafts.")).toBeVisible();
+    await expect(other.getByRole("region", { name: "Before publication" })).toHaveCount(0);
   } finally {
     await otherContext.close();
   }
   await page.getByRole("link", { name: "Back to review copy" }).click();
   await expect(noticePreview.getByText("First draft notice for rehearsal.", { exact: true })).toBeVisible();
   await expect(title).toHaveValue("Updated synthetic staff pilot");
+
+  const directoryFixture = randomUUID();
+  await database.query("begin");
+  try {
+    await database.query("select set_config('request.jwt.claims', $1, true)", [
+      JSON.stringify({ sub: accounts.ORG_ADMIN.id, role: "authenticated" }),
+    ]);
+    await database.query(`insert into public.sweep_support_directory
+      (id, tenant_id, service_name, service_type, coverage, eligibility, operating_hours, contact_instructions,
+       contact_url, languages, accessibility, cost_information, jurisdiction_code, source_url, last_verified_on, review_due_on)
+      values ($1,$2,'Readiness fixture service','INTERNAL','Test coverage','Adult staff','Test hours','Test contact',
+        'https://example.invalid/support',array['en'],'Test accessibility','Unknown','NG',
+        'https://example.invalid/source',current_date - 1,current_date + 2)`, [directoryFixture, tenant]);
+    await database.query("insert into public.sweep_support_public_pages(tenant_id) values($1)", [tenant]);
+    await database.query("insert into public.sweep_support_public_approvals(tenant_id, listing_id, is_public) values($1,$2,true)", [tenant, directoryFixture]);
+    await database.query("commit");
+  } catch (error) {
+    await database.query("rollback");
+    throw error;
+  }
+  try {
+    await page.reload();
+    await expect(readiness.getByText("Current public listing available.")).toBeVisible();
+
+    await database.query("update public.sweep_support_public_approvals set is_public = false where tenant_id = $1 and listing_id = $2", [tenant, directoryFixture]);
+    await page.reload();
+    await expect(readiness.getByText("No current public listings.")).toBeVisible();
+  } finally {
+    await database.query("delete from public.sweep_support_public_approvals where tenant_id = $1 and listing_id = $2", [tenant, directoryFixture]);
+    await database.query("delete from public.sweep_support_public_pages where tenant_id = $1", [tenant]);
+    await database.query("delete from public.sweep_support_directory where tenant_id = $1 and id = $2", [tenant, directoryFixture]);
+  }
 
   const published = await database.query(
     "select id from public.sweep_campaigns where tenant_id = $1 and title = $2",

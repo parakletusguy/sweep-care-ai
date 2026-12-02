@@ -5,6 +5,7 @@ import { WorkspaceShell } from "@/components/workspace-shell";
 import { serverLocale } from "@/lib/server-locale";
 import { requireRole, tenantName, workspaceContext } from "@/lib/workspace";
 import { pilotDraftInput, pilotDraftRevisionInput } from "./draft-input";
+import { PilotReviewReadiness } from "./review-readiness";
 
 async function saveDraft(form: FormData) {
   "use server";
@@ -159,15 +160,7 @@ export default async function RsuPilotDraftPage({
             <button className="button">{t("Save pilot draft")}</button>
           </form>
           <div className="space-y-6">
-            <section className="panel" aria-labelledby="pilot-review">
-              <h2 id="pilot-review" className="text-xl font-semibold">{t("Before publication")}</h2>
-              <p className="mt-3">{t("This draft is for planning. The Vice-Chancellor approves publication after the required reviews.")}</p>
-              <ul className="mt-4 list-disc space-y-2 pl-5">
-                <li>{t("Confirm the participants, faculty and department structure, and collection dates.")}</li>
-                <li>{t("Approve the privacy notice, instrument and verified support listings.")}</li>
-                <li>{t("Review retention and subgroup reporting protections.")}</li>
-              </ul>
-            </section>
+            <PilotReviewReadiness copy={reviewCopy} supabase={supabase} tenantId={tenantId} t={t} />
             <section className="panel space-y-4" aria-labelledby="pilot-copies">
               <h2 id="pilot-copies" className="text-xl font-semibold">{t("Review copies")}</h2>
               {copiesError || selected.error ? (

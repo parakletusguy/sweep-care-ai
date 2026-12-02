@@ -90,6 +90,18 @@ export const uiTranslations = {
   "This review copy is unavailable.": ["Cette copie pour examen est indisponible.", "Esta copia para revisión no está disponible."],
   "There are no review copies yet.": ["Aucune copie pour examen pour le moment.", "Todavía no hay copias para revisión."],
   "Before publication": ["Avant la publication", "Antes de la publicación"],
+  "Saved in this revision": ["Enregistré dans cette révision", "Guardado en esta versión"],
+  "Missing from this revision": ["Absent de cette révision", "Falta en esta versión"],
+  "Current public support directory": ["État actuel de l’annuaire public de soutien", "Estado actual del directorio público de apoyo"],
+  "Checking public listings…": ["Vérification des fiches publiques…", "Comprobando los listados públicos…"],
+  "Public listing status is unavailable.": ["L’état des fiches publiques est indisponible.", "El estado de los listados públicos no está disponible."],
+  "No current public listings.": ["Aucune fiche publique à jour.", "No hay listados públicos vigentes."],
+  "Current public listing available.": ["Une fiche publique à jour est disponible.", "Hay un listado público vigente."],
+  "Select a saved review copy to check its dates and wording.": [
+    "Sélectionnez une copie enregistrée pour vérifier les dates et le texte.",
+    "Selecciona una copia guardada para comprobar las fechas y el texto.",
+  ],
+  "Institutional review": ["Examen institutionnel", "Revisión institucional"],
   "This draft is for planning. The Vice-Chancellor approves publication after the required reviews.": [
     "Ce brouillon sert à la planification. Le vice-chancelier approuve la publication après les examens requis.",
     "Este borrador sirve para planificar. El vicerrector aprueba la publicación tras las revisiones requeridas.",
