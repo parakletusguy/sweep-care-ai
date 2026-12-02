@@ -62,8 +62,8 @@ declare
   v_closes date;
   v_revision integer;
 begin
-  insert into public.sweep_rsu_pilot_drafts(tenant_id, title, opens_on)
-    values(v_tenant, 'Synthetic RSU pilot', date '2028-02-23')
+  insert into public.sweep_rsu_pilot_drafts(tenant_id, title, opens_on, eligibility_text, privacy_notice)
+    values(v_tenant, 'Synthetic RSU pilot', date '2028-02-23', 'Synthetic staff eligibility', 'Synthetic original notice')
     returning closes_on, revision into v_closes, v_revision;
   if v_closes is distinct from date '2028-03-08' or v_revision is distinct from 1 then
     raise exception 'FAIL: pilot draft closing date or first revision is wrong';
@@ -78,13 +78,16 @@ begin
     raise exception 'FAIL: repeated pilot review copy did not reuse the copy';
   end if;
 
-  update public.sweep_rsu_pilot_drafts set title = 'Revised synthetic RSU pilot', description = 'Revised pilot description'
+  update public.sweep_rsu_pilot_drafts set title = 'Revised synthetic RSU pilot', description = 'Revised pilot description',
+    eligibility_text = 'Revised eligibility', privacy_notice = 'Revised notice'
     where tenant_id = v_tenant and revision = 1 returning revision into v_revision;
   if v_revision is distinct from 2 then raise exception 'FAIL: pilot revision did not advance'; end if;
   if public.sweep_save_rsu_pilot_review_copy(v_tenant, 1) is distinct from 'conflict' then
     raise exception 'FAIL: stale revision accepted for review';
   end if;
-  if not exists(select 1 from public.sweep_rsu_pilot_review_copies where tenant_id = v_tenant and revision = 1 and title = 'Synthetic RSU pilot') then
+  if not exists(select 1 from public.sweep_rsu_pilot_review_copies
+    where tenant_id = v_tenant and revision = 1 and title = 'Synthetic RSU pilot'
+      and eligibility_text = 'Synthetic staff eligibility' and privacy_notice = 'Synthetic original notice') then
     raise exception 'FAIL: draft editing changed the saved review copy';
   end if;
   update public.sweep_rsu_pilot_drafts set title = 'Stale pilot title'

@@ -18,5 +18,7 @@ export const pilotDraftRevisionInput = z.object({
 export const pilotDraftInput = pilotDraftRevisionInput.extend({
   title: z.string().trim().min(3).max(160).regex(/^[^\x00-\x1f\x7f]+$/),
   description: z.string().trim().max(1000),
+  eligibilityText: z.string().trim().max(1000).optional(),
+  privacyNotice: z.string().trim().max(8000).optional(),
   opensOn: z.union([z.literal(""), calendarDate]).transform((value) => value || null),
 });

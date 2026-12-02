@@ -268,7 +268,10 @@ test("an administrator can save a pilot draft without publishing a campaign", as
   await expect(page.getByRole("heading", { name: "RSU staff pilot draft" })).toBeVisible();
 
   const title = page.getByLabel("Title", { exact: true });
+  const draftNotice = page.getByRole("textbox", { name: "Draft privacy notice" });
   await title.fill("Synthetic RSU staff pilot");
+  await page.getByRole("textbox", { name: "Who can take part?" }).fill("Synthetic eligible staff");
+  await draftNotice.fill("First draft notice for rehearsal.");
   await page.getByLabel("Proposed opening date (optional)").fill("2028-02-23");
   await page.getByRole("button", { name: "Save pilot draft" }).click();
   await expect(page.getByRole("status")).toHaveText("Pilot draft saved.");
@@ -286,6 +289,7 @@ test("an administrator can save a pilot draft without publishing a campaign", as
     await stale.goto(`/admin/rsu-pilot?tenant=${tenant}`);
     await expect(stale.getByLabel("Title", { exact: true })).toHaveValue("Synthetic RSU staff pilot");
     await title.fill("Updated synthetic staff pilot");
+    await draftNotice.fill("Second draft notice for rehearsal.");
     const saveDraft = page.getByRole("button", { name: "Save pilot draft" });
     await saveDraft.click();
     const draftForm = page.locator("form").filter({ has: saveDraft });
@@ -301,8 +305,15 @@ test("an administrator can save a pilot draft without publishing a campaign", as
   await saveCopy.click();
   await expect(page.getByRole("status")).toHaveText("Review copy saved.");
   await expect(page.getByRole("heading", { name: "Updated synthetic staff pilot" })).toBeVisible();
+  const noticePreview = page.getByRole("article").filter({
+    has: page.getByRole("heading", { name: "Participant notice preview" }),
+  });
+  await expect(noticePreview.getByText("Second draft notice for rehearsal.", { exact: true })).toBeVisible();
   await page.getByRole("link", { name: "Revision 1" }).click();
   await expect(page.getByRole("heading", { name: "Synthetic RSU staff pilot" })).toBeVisible();
+  await expect(noticePreview.getByText("First draft notice for rehearsal.", { exact: true })).toBeVisible();
+  await expect(noticePreview.getByText("Synthetic eligible staff", { exact: true })).toBeVisible();
+  await expect(draftNotice).toHaveValue("Second draft notice for rehearsal.");
   await expect(title).toHaveValue("Updated synthetic staff pilot");
 
   const published = await database.query(

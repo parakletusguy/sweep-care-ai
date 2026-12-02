@@ -11,11 +11,17 @@ async function saveDraft(form: FormData) {
   const parsed = pilotDraftInput.safeParse(Object.fromEntries(form));
   if (!parsed.success) throw new Error("Invalid pilot draft details.");
 
-  const { tenantId, revision, title, description, opensOn } = parsed.data;
+  const { tenantId, revision, title, description, opensOn, eligibilityText, privacyNotice } = parsed.data;
   const { supabase, membership } = await workspaceContext(tenantId);
   requireRole(membership?.role, ["ORG_ADMIN"]);
 
-  const values = { title, description, opens_on: opensOn };
+  const values = {
+    title,
+    description,
+    opens_on: opensOn,
+    ...(eligibilityText !== undefined && { eligibility_text: eligibilityText }),
+    ...(privacyNotice !== undefined && { privacy_notice: privacyNotice }),
+  };
   const result = revision === 0
     ? await supabase.from("sweep_rsu_pilot_drafts").insert({ ...values, tenant_id: tenantId })
         .select("revision").single()
@@ -68,14 +74,15 @@ export default async function RsuPilotDraftPage({
   }
 
   const tenantId = membership.tenant_id;
+  const previewColumns = "title,description,opens_on,closes_on,revision,eligibility_text,privacy_notice";
   const reviewRevision = pilotDraftRevisionInput.safeParse({ tenantId, revision: review });
   const reviewQuery = supabase.from("sweep_rsu_pilot_review_copies")
-    .select("title,description,opens_on,closes_on,revision")
+    .select(previewColumns)
     .eq("tenant_id", tenantId);
   const [{ data: draft, error }, { data: copies, error: copiesError }, selected] =
     await Promise.all([
       supabase.from("sweep_rsu_pilot_drafts")
-        .select("title,description,opens_on,closes_on,revision")
+        .select(previewColumns)
         .eq("tenant_id", tenantId)
         .maybeSingle(),
       supabase.from("sweep_rsu_pilot_review_copies")
@@ -137,6 +144,18 @@ export default async function RsuPilotDraftPage({
                 <time dateTime={draft.closes_on}>{formatDate(draft.closes_on)}</time>
               </p>
             )}
+            <fieldset className="space-y-3 border-t pt-4">
+              <legend className="pr-2 font-semibold">{t("Participant information")}</legend>
+              <label className="block text-sm">
+                {t("Who can take part?")}
+                <textarea className="field" name="eligibilityText" rows={3} maxLength={1000} defaultValue={draft?.eligibility_text} />
+              </label>
+              <label className="block text-sm">
+                {t("Draft privacy notice")}
+                <textarea className="field" name="privacyNotice" rows={7} maxLength={8000} defaultValue={draft?.privacy_notice} aria-describedby="pilot-notice-guidance" />
+              </label>
+              <p id="pilot-notice-guidance" className="muted">{t("Explain what the survey collects, who sees the results, how long data is kept, and what happens if someone declines. Use the verified privacy and hosting details.")}</p>
+            </fieldset>
             <button className="button">{t("Save pilot draft")}</button>
           </form>
           <div className="space-y-6">
@@ -194,6 +213,20 @@ export default async function RsuPilotDraftPage({
                           <time dateTime={reviewCopy.closes_on}>{formatDate(reviewCopy.closes_on)}</time>
                         </p>
                       )}
+                      <section className="mt-5 space-y-3 border-t pt-4">
+                        <h4 className="font-semibold">{t("Participant notice preview")}</h4>
+                        <p className="muted">{t("Draft wording for institutional review")}</p>
+                        <dl className="space-y-3">
+                          <div>
+                            <dt className="font-medium">{t("Who can take part?")}</dt>
+                            <dd className="whitespace-pre-wrap break-words">{reviewCopy.eligibility_text || t("No wording saved in this revision.")}</dd>
+                          </div>
+                          <div>
+                            <dt className="font-medium">{t("Draft privacy notice")}</dt>
+                            <dd className="whitespace-pre-wrap break-words">{reviewCopy.privacy_notice || t("No wording saved in this revision.")}</dd>
+                          </div>
+                        </dl>
+                      </section>
                     </article>
                   ) : review !== undefined ? (
                     <p>{t("This review copy is unavailable.")}</p>

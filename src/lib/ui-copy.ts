@@ -3,6 +3,16 @@ import type { Locale } from "./locale";
 /** Reviewed interface copy only. Assessment questions and source excerpts are
  * intentionally excluded: translating them does not validate an instrument. */
 export const uiTranslations = {
+  "Participant information": ["Informations pour les participants", "Información para participantes"],
+  "Who can take part?": ["Qui peut participer ?", "¿Quién puede participar?"],
+  "Draft privacy notice": ["Projet d’avis de confidentialité", "Borrador del aviso de privacidad"],
+  "Explain what the survey collects, who sees the results, how long data is kept, and what happens if someone declines. Use the verified privacy and hosting details.": [
+    "Expliquez quelles données sont collectées, qui voit les résultats, la durée de conservation et ce qui se passe en cas de refus. Utilisez les informations vérifiées sur la confidentialité et l’hébergement.",
+    "Explica qué recoge la encuesta, quién ve los resultados, cuánto tiempo se conservan los datos y qué sucede si alguien decide no participar. Usa los datos verificados sobre privacidad y alojamiento.",
+  ],
+  "Participant notice preview": ["Aperçu de l’avis aux participants", "Vista previa del aviso para participantes"],
+  "Draft wording for institutional review": ["Texte provisoire pour examen institutionnel", "Texto provisional para revisión institucional"],
+  "No wording saved in this revision.": ["Aucun texte enregistré dans cette révision.", "No se guardó texto en esta versión."],
   "RSU staff pilot draft": ["Brouillon du pilote pour le personnel de RSU", "Borrador del piloto para el personal de RSU"],
   "An organization administrator role is required to edit pilot drafts.": [
     "Le rôle d’administrateur de l’organisation est requis pour modifier les brouillons du pilote.",
