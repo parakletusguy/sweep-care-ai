@@ -6,6 +6,7 @@ import type { uiText } from "@/lib/ui-copy";
 import { workspaceContext } from "@/lib/workspace";
 import { pilotDraftRevisionInput } from "../draft-input";
 import { readCurrentPublicDirectory, type WorkspaceClient } from "../public-directory";
+import { readSavedRsuReviewCopy } from "../saved-review-copy";
 import { ConsentRehearsal } from "./consent-rehearsal";
 
 export const metadata: Metadata = {
@@ -45,13 +46,7 @@ export default async function RsuPilotPreview({
   const back = authorized
     ? `/admin/rsu-pilot?tenant=${parsed.data.tenantId}&review=${parsed.data.revision}`
     : "/admin";
-  const result = authorized
-    ? await supabase.from("sweep_rsu_pilot_review_copies")
-      .select("title,description,eligibility_text,privacy_notice,opens_on,closes_on")
-      .eq("tenant_id", parsed.data.tenantId)
-      .eq("revision", parsed.data.revision)
-      .maybeSingle()
-    : null;
+  const result = authorized ? await readSavedRsuReviewCopy(supabase, parsed.data.tenantId, parsed.data.revision) : null;
   const copy = result?.data;
   const dates = new Intl.DateTimeFormat(locale, { dateStyle: "long", timeZone: "UTC" });
   const formatDate = (date: string) => dates.format(new Date(`${date}T00:00:00Z`));

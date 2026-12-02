@@ -57,6 +57,9 @@ export function PilotReviewReadiness({ copy, supabase, tenantId, t }: {
           <Link className="inline-flex min-h-11 items-center text-teal-800 underline" href={`/admin/support-directory?tenant=${tenantId}`}>
             {t("Support directory review")}
           </Link>
+          <a className="block w-fit py-3 text-teal-800 underline" href={`/admin/rsu-pilot/launch-review?tenant=${tenantId}&revision=${copy.revision}`}>
+            {t("Download draft launch review")}
+          </a>
         </>
       ) : (
         <p className="muted">{t("Select a saved review copy to check its dates and wording.")}</p>

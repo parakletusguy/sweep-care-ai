@@ -2,6 +2,7 @@ import { test, expect, type Page } from "@playwright/test";
 import { createClient } from "@supabase/supabase-js";
 import { Client } from "pg";
 import { randomUUID } from "node:crypto";
+import { text } from "node:stream/consumers";
 import { validateRsuSurveySubmission } from "../../src/domain/assessment/rsu-survey-submission";
 import { saveRsuWaveReportSnapshot } from "../../src/lib/rsu-pilot/report-snapshot-writer";
 
@@ -347,6 +348,25 @@ test("an administrator can save a pilot draft without publishing a campaign", as
   await expect(noticePreview.getByText("First draft notice for rehearsal.", { exact: true })).toBeVisible();
   await expect(noticePreview.getByText("Synthetic eligible staff", { exact: true })).toBeVisible();
   await expect(draftNotice).toHaveValue("Second draft notice for rehearsal.");
+  const launchReviewUrl = `/admin/rsu-pilot/launch-review?tenant=${tenant}&revision=1`;
+  const downloadLink = readiness.getByRole("link", { name: "Download draft launch review" });
+  await expect(downloadLink).toHaveAttribute("href", launchReviewUrl);
+  const [download] = await Promise.all([page.waitForEvent("download"), downloadLink.click()]);
+  expect(download.suggestedFilename()).toBe("rsu-launch-review-revision-1.txt");
+  const launchBrief = await text(await download.createReadStream());
+  expect(launchBrief).toContain("Saved revision 1");
+  expect(launchBrief).toContain("Publication approval is pending.");
+  expect(launchBrief).toContain("2028-02-23 up to the start of 2028-03-08 (West Africa Time)");
+  expect(launchBrief).toContain("Synthetic eligible staff");
+  expect(launchBrief).toContain("First draft notice for rehearsal.");
+  expect(launchBrief).not.toContain("Second draft notice for rehearsal.");
+  expect(launchBrief).toContain("No current public listings at download time.");
+  expect(launchBrief).toContain("Vice-Chancellor publication decision");
+  const laterCopy = await page.request.get(`/admin/rsu-pilot/launch-review?tenant=${tenant}&revision=2`);
+  expect(laterCopy.ok()).toBe(true);
+  expect(laterCopy.headers()["cache-control"]).toContain("no-store");
+  expect(laterCopy.headers()["content-type"]).toContain("text/plain");
+  expect(await laterCopy.text()).toContain("Who can take part?\n  Missing from this saved revision.");
 
   await page.getByRole("link", { name: "Open participant rehearsal" }).click();
   await expect(page).toHaveURL(/\/admin\/rsu-pilot\/preview\?.*revision=1$/);
@@ -408,7 +428,13 @@ test("an administrator can save a pilot draft without publishing a campaign", as
     const other = await otherContext.newPage();
     await other.goto(rehearsalUrl);
     await expect(other).toHaveURL(/\/login$/);
+    const signedOutDownload = await other.request.get(launchReviewUrl, { maxRedirects: 0 });
+    expect(signedOutDownload.status()).toBe(307);
+    expect(new URL(signedOutDownload.headers().location, signedOutDownload.url()).pathname).toBe("/login");
     await signIn(other, "OUTSIDER");
+    const outsideDownload = await other.request.get(launchReviewUrl);
+    expect(outsideDownload.status()).toBe(404);
+    expect(await outsideDownload.json()).toEqual({ error: "This review copy is unavailable." });
     const forbidden = await other.request.post(reviewCopyPath, {
       headers: { origin: new URL(other.url()).origin },
       form: { tenantId: tenant, revision: "1" },
@@ -451,6 +477,9 @@ test("an administrator can save a pilot draft without publishing a campaign", as
   try {
     await page.reload();
     await expect(readiness.getByText("Current public listing available.")).toBeVisible();
+    const launchReviewWithDirectory = await page.request.get(launchReviewUrl);
+    expect(launchReviewWithDirectory.ok()).toBe(true);
+    expect(await launchReviewWithDirectory.text()).toContain("At least one current public listing at download time.");
     await page.getByRole("link", { name: "Open participant rehearsal" }).click();
     const supportLink = supportPanel.getByRole("link", { name: "Open support directory (opens in a new tab)" });
     await expect(supportLink).toBeVisible();

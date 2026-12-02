@@ -16,6 +16,8 @@ For a release candidate, record the candidate commit and migration range, target
 
 For each sign-off, capture the approver, role, date, decision IDs and version or evidence link. If a candidate changes an approved item, record which owners need to review the changed evidence before publication.
 
+An organization administrator can download a draft launch review from **Before publication** on a saved pilot review copy. The worksheet includes that revision's dates, eligibility and notice, the current public directory status at download time, and spaces for release evidence and institutional sign-offs. Complete and retain the worksheet in the institution's restricted approval location. The download is a draft. Record the final signed readiness record and the Vice-Chancellor's publication decision before opening collection.
+
 ## Isolated rehearsal
 
 Use synthetic users and responses in an isolated environment. Record the candidate commit, who ran each check, the outcome and the evidence link. Keep any screenshots or logs free of credentials and actual participant information.

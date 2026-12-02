@@ -269,6 +269,10 @@ export const uiTranslations = {
     "Révision de l’annuaire de soutien",
     "Revisión del directorio de apoyo",
   ],
+  "Download draft launch review": [
+    "Télécharger le projet de dossier de lancement",
+    "Descargar el borrador de revisión del lanzamiento",
+  ],
   "Support-directory reviewer access is required.": [
     "Un rôle de réviseur de l’annuaire de soutien est requis.",
     "Se requiere acceso de revisor del directorio de apoyo.",
