@@ -22,7 +22,7 @@ Check an item when its evidence is verified. Items marked **In progress** are un
 - [x] Verify administrator drafts, immutable review copies, and a consent and decline rehearsal tied to the selected revision.
 - [x] Verify structured answer validation and rehearse atomic retry, conflict, rollback, and closure behavior in isolated PostgreSQL. [Intake and retry design](./docs/RSU_PILOT_PHASE0.md#shared-link-survey-implementation-contract)
 - [x] Verify the private synthetic questionnaire and feedback in the browser, including conditional questions, skipping, reset, narrow-screen layout and support navigation without survey data. [Rehearsal design](./docs/RSU_PILOT_PHASE0.md#shared-link-survey-implementation-contract) · [Browser verification](https://github.com/parakletusguy/sweep-care-ai/actions/runs/46958009469)
-- [ ] **In progress** Verify that the real intake and retry protection work together with the transaction in isolated CI. [Intake and retry design](./docs/RSU_PILOT_PHASE0.md#retry-receipt-design-for-review)
+- [x] Verify anonymous intake and protected retry receipts against the isolated Postgres transaction. Same-answer retries create one answer, changes conflict, and closure blocks further intake. [Intake and retry design](./docs/RSU_PILOT_PHASE0.md#retry-receipt-design-for-review) · [Integration verification](https://github.com/parakletusguy/sweep-care-ai/actions/runs/46960874085)
 - [ ] Build the approved campaign publication and closure controls, shared participant route, and isolated answer and retry storage.
 - [ ] Connect the approved questionnaire and stressor bank, deterministic scoring, and session-only feedback. Verify decline, skip, retry, and closure on the intended host.
 
