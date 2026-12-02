@@ -835,7 +835,10 @@ test("only assigned reviewers can open an immutable RSU report snapshot", async 
     await expect(reviewer.getByRole("table", { name: "Valid submissions · exposure" }).getByRole("row", { name: "RSU-wide 60" })).toBeVisible();
     const distribution = reviewer.getByRole("table", { name: "Response distribution · exposure" });
     await expect(distribution.getByRole("row", { name: "RSU-wide 30 30" })).toBeVisible();
-    await expect(distribution.getByText("Withheld", { exact: true })).toBeVisible();
+    const withheldFaculty = distribution.getByRole("row").filter({
+      has: reviewer.getByRole("rowheader", { name: "Faculty · test-faculty", exact: true }),
+    });
+    await expect(withheldFaculty.getByText("Withheld", { exact: true })).toBeVisible();
     expect(await reviewer.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth)).toBe(true);
     const decisions = reviewer.getByRole("region", { name: "Disclosure decisions" });
     await expect(decisions.getByText("Awaiting decision", { exact: true })).toHaveCount(2);
