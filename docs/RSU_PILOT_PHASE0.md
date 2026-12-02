@@ -90,6 +90,8 @@ For scoring verification after approval, compare complete input vectors against 
 
 In the administration workspace, **Open participant rehearsal** shows the title, eligibility and privacy notice from an exact review copy. Administrators can try the consent and decline choices with keyboard focus moving to each outcome. The rehearsal keeps the current choice in memory and resets on reload. A copy with missing wording blocks practice consent. The questionnaire and live consent event will use the approved participant flow.
 
+The rehearsal shows the current public support directory before consent and after either choice. The link opens a separate tab and uses only the directory's shared reference. Browser checks cover request method, referrer, URL, and preservation of the rehearsal state. The hosting review still needs to check which cookies and provider telemetry the eventual survey host receives.
+
 ### Draft participant notice for RSU review
 
 The sponsor and privacy owner can use this wording to prepare the review copy. Resolve the bracketed fields and check the claims against the implemented intake, provider telemetry, data access and deletion procedures before approving it.

@@ -1,10 +1,9 @@
 import Link from "next/link";
 import { Suspense } from "react";
 import type { uiText } from "@/lib/ui-copy";
-import type { workspaceContext } from "@/lib/workspace";
+import { readCurrentPublicDirectory, type WorkspaceClient } from "./public-directory";
 
 type Translator = ReturnType<typeof uiText>;
-type WorkspaceClient = Awaited<ReturnType<typeof workspaceContext>>["supabase"];
 type ReviewCopy = {
   revision: number;
   opens_on: string | null;
@@ -18,15 +17,9 @@ async function PublicListingStatus({ supabase, tenantId, t }: {
   tenantId: string;
   t: Translator;
 }) {
-  const page = await supabase.from("sweep_support_public_pages")
-    .select("public_id").eq("tenant_id", tenantId).maybeSingle();
-  if (page.error) return <dd>{t("Public listing status is unavailable.")}</dd>;
-  if (!page.data) return <dd>{t("No current public listings.")}</dd>;
-
-  const listing = await supabase.rpc("sweep_read_public_support_directory", { p_directory: page.data.public_id })
-    .select("service_name").limit(1);
-  if (listing.error || !Array.isArray(listing.data)) return <dd>{t("Public listing status is unavailable.")}</dd>;
-  return <dd>{t(listing.data.length ? "Current public listing available." : "No current public listings.")}</dd>;
+  const directory = await readCurrentPublicDirectory(supabase, tenantId);
+  if (directory.state === "unavailable") return <dd>{t("Public listing status is unavailable.")}</dd>;
+  return <dd>{t(directory.state === "available" ? "Current public listing available." : "No current public listings.")}</dd>;
 }
 
 export function PilotReviewReadiness({ copy, supabase, tenantId, t }: {

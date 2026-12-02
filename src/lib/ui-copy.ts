@@ -6,6 +6,15 @@ export const uiTranslations = {
   "Open participant rehearsal": ["Ouvrir la simulation du parcours", "Abrir el ensayo para participantes"],
   "Back to review copy": ["Retour à la copie pour examen", "Volver a la copia para revisión"],
   "Participant rehearsal": ["Simulation du parcours participant", "Ensayo para participantes"],
+  "Support during the survey": ["Soutien pendant l’enquête", "Apoyo durante la encuesta"],
+  "You can open the directory at any point.": [
+    "Vous pouvez ouvrir l’annuaire à tout moment.",
+    "Puedes abrir el directorio en cualquier momento.",
+  ],
+  "Open support directory (opens in a new tab)": [
+    "Ouvrir l’annuaire de soutien dans un nouvel onglet",
+    "Abrir el directorio de apoyo en una pestaña nueva",
+  ],
   "This preview shows a saved revision. Your choices here are for rehearsal only.": [
     "Cet aperçu présente une révision enregistrée. Vos choix servent uniquement à la simulation.",
     "Esta vista muestra una versión guardada. Tus elecciones solo sirven para el ensayo.",

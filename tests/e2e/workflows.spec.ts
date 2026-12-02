@@ -286,7 +286,11 @@ test("an administrator can save a pilot draft without publishing a campaign", as
   await expect(readiness.getByRole("heading", { name: "Saved revision 1" })).toBeVisible();
   await expect(readiness.getByText("Saved in this revision", { exact: true })).toHaveCount(3);
   await expect(readiness.getByText("No current public listings.")).toBeVisible();
-  await saveCopy.click();
+  await page.reload();
+  await Promise.all([
+    page.waitForURL((url) => url.searchParams.get("copy") === "already_saved"),
+    saveCopy.click(),
+  ]);
   await expect(page.getByRole("status")).toHaveText("A review copy already exists for this revision.");
 
   const stale = await context.newPage();
@@ -330,6 +334,8 @@ test("an administrator can save a pilot draft without publishing a campaign", as
   await expect(page.getByRole("heading", { name: "Synthetic RSU staff pilot" })).toBeVisible();
   await expect(page.getByText("First draft notice for rehearsal.", { exact: true })).toBeVisible();
   await expect(page.getByText("Second draft notice for rehearsal.", { exact: true })).toHaveCount(0);
+  const supportPanel = page.getByRole("complementary", { name: "Support during the survey" });
+  await expect(supportPanel.getByText("No current public listings.")).toBeVisible();
   const writes: string[] = [];
   page.on("request", (request) => {
     if (!["GET", "HEAD", "OPTIONS"].includes(request.method())) writes.push(request.method());
@@ -354,6 +360,7 @@ test("an administrator can save a pilot draft without publishing a campaign", as
     await other.goto(rehearsalUrl);
     await expect(other.getByRole("heading", { name: "This review copy is unavailable." })).toBeVisible();
     await expect(other.getByText("First draft notice for rehearsal.", { exact: true })).toHaveCount(0);
+    await expect(other.getByRole("complementary", { name: "Support during the survey" })).toHaveCount(0);
     await other.goto(`/admin/rsu-pilot?tenant=${tenant}&review=1`);
     await expect(other.getByText("An organization administrator role is required to edit pilot drafts.")).toBeVisible();
     await expect(other.getByRole("region", { name: "Before publication" })).toHaveCount(0);
@@ -386,9 +393,44 @@ test("an administrator can save a pilot draft without publishing a campaign", as
   try {
     await page.reload();
     await expect(readiness.getByText("Current public listing available.")).toBeVisible();
+    await page.getByRole("link", { name: "Open participant rehearsal" }).click();
+    const supportLink = supportPanel.getByRole("link", { name: "Open support directory (opens in a new tab)" });
+    await expect(supportLink).toBeVisible();
+    await page.getByRole("button", { name: "I do not want to take part" }).click();
+    await expect(page.getByRole("heading", { name: "You chose not to take part" })).toBeFocused();
+    await expect(supportLink).toBeVisible();
+    await page.getByRole("button", { name: "Return to the notice" }).click();
+    await page.getByRole("button", { name: "I agree to take part" }).click();
+    await expect(page.getByRole("heading", { name: "Consent step complete" })).toBeFocused();
+    const directoryPath = await supportLink.getAttribute("href");
+    expect(directoryPath).toMatch(/^\/support\/public\/[0-9a-f-]+$/);
+    const [directoryPage, directoryRequest] = await Promise.all([
+      context.waitForEvent("page"),
+      context.waitForEvent("request", (request) =>
+        request.isNavigationRequest() && new URL(request.url()).pathname === directoryPath),
+      supportLink.click(),
+    ]);
+    try {
+      const url = new URL(directoryRequest.url());
+      expect(url.search).toBe("");
+      expect(url.hash).toBe("");
+      expect(directoryRequest.method()).toBe("GET");
+      expect(directoryRequest.postData()).toBeNull();
+      const headers = await directoryRequest.allHeaders();
+      expect(headers.referer).toBeUndefined();
+      expect(headers["next-url"]).toBeUndefined();
+      await expect(directoryPage.getByRole("heading", { name: "Readiness fixture service" })).toBeVisible();
+      expect(await directoryPage.evaluate(() => window.opener === null)).toBe(true);
+      await expect(page.getByRole("heading", { name: "Consent step complete" })).toBeVisible();
+    } finally {
+      await directoryPage.close();
+    }
 
     await database.query("update public.sweep_support_public_approvals set is_public = false where tenant_id = $1 and listing_id = $2", [tenant, directoryFixture]);
     await page.reload();
+    await expect(supportPanel.getByText("No current public listings.")).toBeVisible();
+    await expect(supportLink).toHaveCount(0);
+    await page.getByRole("link", { name: "Back to review copy" }).click();
     await expect(readiness.getByText("No current public listings.")).toBeVisible();
   } finally {
     await database.query("delete from public.sweep_support_public_approvals where tenant_id = $1 and listing_id = $2", [tenant, directoryFixture]);

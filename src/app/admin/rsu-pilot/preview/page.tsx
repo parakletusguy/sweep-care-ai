@@ -1,14 +1,36 @@
 import type { Metadata } from "next";
 import Link from "next/link";
+import { Suspense } from "react";
 import { serverLocale } from "@/lib/server-locale";
+import type { uiText } from "@/lib/ui-copy";
 import { workspaceContext } from "@/lib/workspace";
 import { pilotDraftRevisionInput } from "../draft-input";
+import { readCurrentPublicDirectory, type WorkspaceClient } from "../public-directory";
 import { ConsentRehearsal } from "./consent-rehearsal";
 
 export const metadata: Metadata = {
   robots: { index: false, follow: false },
   referrer: "no-referrer",
 };
+
+async function RehearsalDirectory({ supabase, tenantId, t }: {
+  supabase: WorkspaceClient;
+  tenantId: string;
+  t: ReturnType<typeof uiText>;
+}) {
+  const directory = await readCurrentPublicDirectory(supabase, tenantId);
+  if (directory.state === "unavailable") return <p>{t("The support directory is temporarily unavailable.")}</p>;
+  if (directory.state === "empty") return <p>{t("No current public listings.")}</p>;
+  return (
+    <>
+      <p>{t("You can open the directory at any point.")}</p>
+      <a href={directory.path} target="_blank" rel="noopener noreferrer" referrerPolicy="no-referrer"
+        className="inline-flex min-h-11 items-center text-teal-800 underline">
+        {t("Open support directory (opens in a new tab)")}
+      </a>
+    </>
+  );
+}
 
 export default async function RsuPilotPreview({
   searchParams,
@@ -43,7 +65,7 @@ export default async function RsuPilotPreview({
         <p className="font-semibold">{t("Participant rehearsal")}</p>
         <p className="mt-1">{t("This preview shows a saved revision. Your choices here are for rehearsal only.")}</p>
       </header>
-      {copy ? (
+      {authorized && copy ? (
         <>
           <section className="panel space-y-3">
             <p className="text-sm font-semibold text-teal-800">{t("Proposed anonymous survey")}</p>
@@ -58,6 +80,12 @@ export default async function RsuPilotPreview({
               </p>
             )}
           </section>
+          <aside className="panel space-y-2" aria-labelledby="pilot-rehearsal-support">
+            <h2 id="pilot-rehearsal-support" className="text-xl font-semibold">{t("Support during the survey")}</h2>
+            <Suspense fallback={<p>{t("Checking public listings…")}</p>}>
+              <RehearsalDirectory supabase={supabase} tenantId={parsed.data.tenantId} t={t} />
+            </Suspense>
+          </aside>
           <ConsentRehearsal
             key={`${tenant}-${revision}`}
             eligibility={copy.eligibility_text}
