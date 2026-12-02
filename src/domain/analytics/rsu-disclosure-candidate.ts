@@ -18,6 +18,7 @@ export type RsuReportCountPolicy = {
 
 export type RsuWaveObservation = MetricObservation & {
   validMetricCodes: readonly string[];
+  metricCategories?: readonly { metricCode: string; categoryCode: string }[];
 };
 
 type ReportCell =
@@ -27,6 +28,8 @@ type ReportCell =
   | { scope: "staff-category"; staffCategory: StaffCategory };
 
 type CandidateCount = ReportCell & { validSubmissions: number | null };
+type DistributionCell = ReportCell & { counts: number[] | null };
+type MetricDistribution = { metricCode: string; categoryCodes: readonly string[] };
 
 /**
  * Prepare an isolated view of one metric. For a wave with more than one
@@ -36,27 +39,41 @@ export function prepareRsuDisclosureCandidate(
   observations: readonly MetricObservation[],
   policy: RsuReportCountPolicy,
 ): { status: "REQUIRES_DISCLOSURE_REVIEW"; cells: CandidateCount[] } {
-  const prepareCells = createCountReview(observations, policy);
+  const { prepareCells } = createCountReview(observations, policy);
   return { status: "REQUIRES_DISCLOSURE_REVIEW", cells: prepareCells(() => true) };
 }
 
 /**
  * Prepare the count tables for one closed wave. Pass one observation per
- * accepted submission, with only its classification and valid metric codes.
- * The order of metricCodes is fixed by the candidate policy before review.
+ * accepted submission, with only its classification, valid metric codes and
+ * approved grouping codes. Policy order is fixed before the counts are reviewed.
  */
 export function prepareRsuWaveDisclosureCandidate(
   observations: readonly RsuWaveObservation[],
-  policy: RsuReportCountPolicy & { metricCodes: readonly string[] },
+  policy: RsuReportCountPolicy & { metricCodes: readonly string[]; distributions?: readonly MetricDistribution[] },
 ): {
   status: "REQUIRES_DISCLOSURE_REVIEW";
   submissionCounts: CandidateCount[];
   metricCounts: { metricCode: string; cells: CandidateCount[] }[];
+  metricDistributions: { metricCode: string; categoryCodes: string[]; cells: DistributionCell[] }[];
 } {
   const metrics = new Map<string, Set<RsuWaveObservation>>();
   for (const code of policy.metricCodes) {
     if (!code || metrics.has(code)) throw new Error("Invalid report metric codes.");
     metrics.set(code, new Set());
+  }
+
+  const distributions = new Map<string, {
+    categoryIndexes: Map<string, number>;
+    categoriesByRow: Map<RsuWaveObservation, number>;
+  }>();
+  for (const { metricCode, categoryCodes } of policy.distributions ?? []) {
+    const categoryIndexes = new Map(categoryCodes.map((code, index) => [code, index]));
+    if (!metrics.has(metricCode) || distributions.has(metricCode) || categoryCodes.length < 2 ||
+        categoryIndexes.size !== categoryCodes.length || categoryIndexes.has("")) {
+      throw new Error("Invalid report distribution definition.");
+    }
+    distributions.set(metricCode, { categoryIndexes, categoriesByRow: new Map() });
   }
 
   for (const observation of observations) {
@@ -69,18 +86,49 @@ export function prepareRsuWaveDisclosureCandidate(
       if (!members) throw new Error("An observation has an undeclared report metric.");
       members.add(observation);
     }
+    const assignedMetrics = new Set<string>();
+    for (const { metricCode, categoryCode } of observation.metricCategories ?? []) {
+      const distribution = distributions.get(metricCode);
+      const category = distribution?.categoryIndexes.get(categoryCode);
+      if (!distribution || category === undefined || !validCodes.has(metricCode) || assignedMetrics.has(metricCode)) {
+        throw new Error("A report observation has an invalid distribution category.");
+      }
+      assignedMetrics.add(metricCode);
+      distribution.categoriesByRow.set(observation, category);
+    }
+    if (observation.validMetricCodes.some((code) => distributions.has(code) && !assignedMetrics.has(code))) {
+      throw new Error("A valid submission is missing a distribution category.");
+    }
   }
 
-  const prepareCells = createCountReview(observations, policy);
+  const { prepareCells, startDistributionReview } = createCountReview(observations, policy);
   const submissionCounts = prepareCells(() => true);
+  const prepareDistributionCells = startDistributionReview();
   const metricCounts = Array.from(metrics, ([metricCode, members]) => ({
     metricCode,
     cells: prepareCells((row) => members.has(row), submissionCounts),
   }));
+  const metricDistributions = metricCounts.flatMap(({ metricCode, cells }) => {
+    const distribution = distributions.get(metricCode);
+    if (!distribution) return [];
+    const categoryCodes = [...distribution.categoryIndexes.keys()];
+    return [{ metricCode, categoryCodes, cells: prepareDistributionCells(
+      categoryCodes.length, (row) => distribution.categoriesByRow.get(row), cells,
+    ) }];
+  });
 
-  // Review inferred suppression states, other waves, external data, metric
-  // values, percentages and exports alongside these counts before any release.
-  return { status: "REQUIRES_DISCLOSURE_REVIEW", submissionCounts, metricCounts };
+  // Review inferred suppression states, other waves, external data,
+  // percentages and exports alongside these counts before any release.
+  return { status: "REQUIRES_DISCLOSURE_REVIEW", submissionCounts, metricCounts, metricDistributions };
+}
+
+function matchesScope(scope: ReportCell, observation: MetricObservation): boolean {
+  switch (scope.scope) {
+    case "rsu": return true;
+    case "faculty": return observation.facultyCode === scope.facultyCode;
+    case "department": return observation.facultyCode === scope.facultyCode && observation.departmentCode === scope.departmentCode;
+    case "staff-category": return observation.staffCategory === scope.staffCategory;
+  }
 }
 
 function createCountReview<Observation extends MetricObservation>(
@@ -123,64 +171,85 @@ function createCountReview<Observation extends MetricObservation>(
   // nonempty block, including residual groups and intersections of views.
   let blocks: (readonly Observation[])[] = [observations];
 
-  return function prepareCells(
-    isValid: (observation: Observation) => boolean,
-    submissionCounts?: readonly CandidateCount[],
-  ): CandidateCount[] {
-    const cells: CandidateCount[] = [];
-
-    function addCell(
-      cell: ReportCell,
-      canShow: boolean,
-      matches: (observation: Observation) => boolean,
-    ): boolean {
-      // Both tables visit scopes in the same fixed order. A metric may only
-      // add detail for a scope already visible in the submission counts.
-      if (submissionCounts && submissionCounts[cells.length]?.validSubmissions == null) canShow = false;
-
-      const next: Observation[][] = [];
-      let validSubmissions = 0;
-      if (canShow) {
-        for (const block of blocks) {
-          const inside: Observation[] = [];
-          const outside: Observation[] = [];
-          for (const row of block) (isValid(row) && matches(row) ? inside : outside).push(row);
-          if ([inside, outside].some((part) => part.length > 0 && part.length < minimum)) {
-            canShow = false;
-            break;
-          }
-          if (inside.length > 0) next.push(inside);
-          if (outside.length > 0) next.push(outside);
-          validSubmissions += inside.length;
-        }
+  function shareCounts(
+    categoryCount: number,
+    categoryFor: (row: Observation) => number | undefined,
+    knownCohorts?: readonly (readonly Observation[])[],
+  ) {
+    const counts = Array<number>(categoryCount).fill(0);
+    const next: Observation[][] = [];
+    for (const block of blocks) {
+      const groups: Observation[][] = Array.from({ length: categoryCount + 1 }, () => []);
+      for (const row of block) {
+        const category = categoryFor(row);
+        groups[category ?? categoryCount].push(row);
+        if (category !== undefined) counts[category] += 1;
       }
+      for (const group of groups) {
+        if (group.length === 0) continue;
+        if (group.length < minimum) return null;
+        next.push(group);
+      }
+    }
+    if (counts.some((count) => count < minimum)) return null;
 
-      const visible = canShow && validSubmissions >= minimum;
-      cells.push({ ...cell, validSubmissions: visible ? validSubmissions : null });
-      if (visible) blocks = next;
-      return visible;
+    // A zero category can be reconstructed by subtracting cohort tables.
+    for (const block of knownCohorts ?? []) {
+      const present = new Set<number>();
+      for (const row of block) {
+        const category = categoryFor(row);
+        if (category !== undefined) present.add(category);
+      }
+      if (present.size > 0 && present.size < categoryCount) return null;
     }
 
-    const showTotal = addCell({ scope: "rsu" }, true, () => true);
-    // Check broader views before department detail using the fixed mapping.
+    blocks = next;
+    return counts;
+  }
+
+  // The same scope order is used for submission totals, metric bases, and
+  // distributions. Broader scopes are checked before department detail.
+  const scopes: ReportCell[] = [{ scope: "rsu" }];
+  for (const { code } of faculties) scopes.push({ scope: "faculty", facultyCode: code });
+  for (const staffCategory of ["academic", "non-academic"] as const) {
+    scopes.push({ scope: "staff-category", staffCategory });
+  }
+  for (const { code, departmentCodes } of faculties) {
+    for (const departmentCode of departmentCodes) scopes.push({ scope: "department", facultyCode: code, departmentCode });
+  }
+
+  function prepareScopedCounts(
+    categoryCount: number,
+    categoryFor: (row: Observation) => number | undefined,
+    base?: readonly CandidateCount[],
+    knownCohorts?: readonly (readonly Observation[])[],
+  ): DistributionCell[] {
+    let showTotal = false;
     const visibleFaculties = new Set<string>();
-    for (const { code } of faculties) {
-      if (addCell({ scope: "faculty", facultyCode: code }, showTotal, (row) => row.facultyCode === code)) {
-        visibleFaculties.add(code);
-      }
-    }
-    for (const staffCategory of ["academic", "non-academic"] as const) {
-      addCell({ scope: "staff-category", staffCategory }, showTotal, (row) => row.staffCategory === staffCategory);
-    }
-    for (const { code, departmentCodes } of faculties) {
-      for (const departmentCode of departmentCodes) {
-        addCell(
-          { scope: "department", facultyCode: code, departmentCode },
-          visibleFaculties.has(code),
-          (row) => row.facultyCode === code && row.departmentCode === departmentCode,
-        );
-      }
-    }
-    return cells;
+    return scopes.map((scope, index) => {
+      const canShow = (scope.scope === "rsu" || showTotal) &&
+        (scope.scope !== "department" || visibleFaculties.has(scope.facultyCode)) &&
+        (!base || base[index]?.validSubmissions != null);
+      const counts = canShow ? shareCounts(
+        categoryCount, (row) => matchesScope(scope, row) ? categoryFor(row) : undefined, knownCohorts,
+      ) : null;
+      if (scope.scope === "rsu") showTotal = counts !== null;
+      if (scope.scope === "faculty" && counts) visibleFaculties.add(scope.facultyCode);
+      return { ...scope, counts };
+    });
+  }
+
+  return {
+    startDistributionReview() {
+      // Capture cohorts before any metric bases split them. Eligibility for a
+      // follow-up may already imply a response to its prerequisite question.
+      const knownCohorts = blocks;
+      return (categoryCount: number, categoryFor: (row: Observation) => number | undefined, base: readonly CandidateCount[]) =>
+        prepareScopedCounts(categoryCount, categoryFor, base, knownCohorts);
+    },
+    prepareCells(isValid: (row: Observation) => boolean, base?: readonly CandidateCount[]): CandidateCount[] {
+      return prepareScopedCounts(1, (row) => isValid(row) ? 0 : undefined, base)
+        .map(({ counts, ...scope }) => ({ ...scope, validSubmissions: counts?.[0] ?? null }));
+    },
   };
 }

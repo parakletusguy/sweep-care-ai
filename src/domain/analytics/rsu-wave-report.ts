@@ -2,10 +2,14 @@ import { prepareRsuQuestionnaire } from "@/domain/assessment/rsu-survey-submissi
 import { prepareRsuWaveDisclosureCandidate, type RsuReportCountPolicy, type RsuWaveObservation } from "./rsu-disclosure-candidate";
 
 type RequiredAnswer = { itemCode: string; anyOf?: readonly string[] };
+type MetricDistribution = {
+  itemCode: string;
+  categories: readonly { code: string; optionCodes: readonly string[] }[];
+};
 
 type ReportPolicy = RsuReportCountPolicy & {
   version: string;
-  metrics: readonly { code: string; allOf: readonly RequiredAnswer[] }[];
+  metrics: readonly { code: string; allOf: readonly RequiredAnswer[]; distribution?: MetricDistribution }[];
   classificationItems?: { faculty?: string; department?: string; staffCategory?: string };
 };
 
@@ -28,6 +32,7 @@ export function prepareRsuWaveReportCandidate(
   const itemsByCode = new Map(questionnaire.items.map((item) => [item.code, item]));
 
   const metricCodes = new Set<string>();
+  const distributions = new Map<string, { itemCode: string; categoryCodes: string[]; optionCategories: Map<string, string> }>();
   for (const metric of policy.metrics) {
     if (!metric.code || metricCodes.has(metric.code) || metric.allOf.length === 0) {
       throw new Error("Invalid report metric definition.");
@@ -44,6 +49,34 @@ export function prepareRsuWaveReportCandidate(
         throw new Error("A report metric does not match the locked questionnaire.");
       }
       requiredItems.add(itemCode);
+    }
+    if (metric.distribution) {
+      const { itemCode, categories } = metric.distribution;
+      const item = itemsByCode.get(itemCode);
+      const requirement = metric.allOf.find((answer) => answer.itemCode === itemCode);
+      if (!requirement || item?.maxSelections !== 1 || categories.length < 2) {
+        throw new Error("A report distribution requires one answered single-choice item in its valid base.");
+      }
+
+      const allowedOptions = new Set(requirement.anyOf ?? item.optionCodes);
+      const codes = new Set<string>();
+      const optionCategories = new Map<string, string>();
+      for (const category of categories) {
+        if (!category.code || codes.has(category.code) || category.optionCodes.length === 0) {
+          throw new Error("Invalid report distribution category.");
+        }
+        codes.add(category.code);
+        for (const option of category.optionCodes) {
+          if (!allowedOptions.has(option) || optionCategories.has(option)) {
+            throw new Error("Distribution categories must partition the options in the valid base.");
+          }
+          optionCategories.set(option, category.code);
+        }
+      }
+      if (optionCategories.size !== allowedOptions.size) {
+        throw new Error("Distribution categories must partition the options in the valid base.");
+      }
+      distributions.set(metric.code, { itemCode, categoryCodes: [...codes], optionCategories });
     }
   }
 
@@ -72,13 +105,28 @@ export function prepareRsuWaveReportCandidate(
       throw new Error("A report record contains an unsupported staff category.");
     }
 
-    const validMetricCodes = policy.metrics.filter((metric) => metric.allOf.every(({ itemCode, anyOf }) => {
-      const selected = selections.get(itemCode);
-      return selected && (anyOf === undefined || selected.some((option) => anyOf.includes(option)));
-    })).map((metric) => metric.code);
+    const validMetricCodes: string[] = [];
+    const metricCategories: { metricCode: string; categoryCode: string }[] = [];
+    for (const metric of policy.metrics) {
+      const eligible = metric.allOf.every(({ itemCode, anyOf }) => {
+        const selected = selections.get(itemCode);
+        return selected && (anyOf === undefined || selected.some((option) => anyOf.includes(option)));
+      });
+      if (!eligible) continue;
+      validMetricCodes.push(metric.code);
+
+      const distribution = distributions.get(metric.code);
+      if (distribution) {
+        const selected = selections.get(distribution.itemCode)?.[0];
+        const categoryCode = selected === undefined ? undefined : distribution.optionCategories.get(selected);
+        if (categoryCode === undefined) throw new Error("A valid report record has no distribution category.");
+        metricCategories.push({ metricCode: metric.code, categoryCode });
+      }
+    }
 
     return {
       validMetricCodes,
+      metricCategories,
       facultyCode: faculty === undefined ? undefined : selections.get(faculty)?.[0],
       departmentCode: department === undefined ? undefined : selections.get(department)?.[0],
       staffCategory,
@@ -89,6 +137,7 @@ export function prepareRsuWaveReportCandidate(
     minimumValidSubmissions: policy.minimumValidSubmissions,
     faculties: policy.faculties,
     metricCodes: [...metricCodes],
+    distributions: Array.from(distributions, ([metricCode, distribution]) => ({ metricCode, categoryCodes: distribution.categoryCodes })),
   });
   return {
     ...counts,

@@ -83,6 +83,71 @@ describe("RSU subgroup count candidates", () => {
   });
 });
 
+describe("RSU candidate response distributions", () => {
+  const distributionPolicy = {
+    ...policy,
+    metricCodes: ["first", "second"],
+    distributions: [
+      { metricCode: "first", categoryCodes: ["left", "right"] },
+      { metricCode: "second", categoryCodes: ["left", "right"] },
+    ],
+  };
+
+  it("withholds a second distribution when it would split an already visible group", () => {
+    const rows = (count: number, first: string, second: string) => observations(count).map((row) => ({
+      ...row,
+      validMetricCodes: ["first", "second"],
+      metricCategories: [{ metricCode: "first", categoryCode: first }, { metricCode: "second", categoryCode: second }],
+    }));
+    const result = prepareRsuWaveDisclosureCandidate([
+      ...rows(29, "left", "left"), ...rows(1, "left", "right"),
+      ...rows(1, "right", "left"), ...rows(29, "right", "right"),
+    ], distributionPolicy);
+
+    expect(result.metricCounts.map(({ cells }) => cells[0].validSubmissions)).toEqual([60, 60]);
+    expect(result.metricDistributions.map(({ cells }) => cells[0].counts)).toEqual([[30, 30], null]);
+  });
+
+  it.each([0, 1, 14])("withholds all categories when one count is %i", (smallCount) => {
+    const rows = (count: number, categoryCode: string) => observations(count).map((row) => ({
+      ...row,
+      validMetricCodes: ["first"],
+      metricCategories: [{ metricCode: "first", categoryCode }],
+    }));
+    const result = prepareRsuWaveDisclosureCandidate([
+      ...rows(30, "left"), ...rows(smallCount, "right"),
+    ], distributionPolicy);
+    expect(result.metricCounts[0].cells[0].validSubmissions).toBe(30 + smallCount);
+    expect(result.metricDistributions[0].cells[0]).toEqual({ scope: "rsu", counts: null });
+  });
+
+  it("protects a faculty's zero category from subtraction across the other scopes", () => {
+    const rows = (count: number, facultyCode: string, categoryCode: string) => observations(count, { facultyCode }).map((row) => ({
+      ...row,
+      validMetricCodes: ["first"],
+      metricCategories: [{ metricCode: "first", categoryCode }],
+    }));
+    const result = prepareRsuWaveDisclosureCandidate([
+      ...rows(15, "engineering", "left"), ...rows(15, "science", "left"), ...rows(30, "science", "right"),
+    ], distributionPolicy);
+
+    expect(result.metricCounts[0].cells.slice(0, 3).map((cell) => cell.validSubmissions)).toEqual([60, 15, 45]);
+    expect(result.metricDistributions[0].cells.every((cell) => cell.counts === null)).toBe(true);
+  });
+
+  it("fails closed if a category is absent, duplicated or attached to an invalid metric base", () => {
+    expect(() => prepareRsuWaveDisclosureCandidate([{ validMetricCodes: ["first"] }], distributionPolicy))
+      .toThrow("missing a distribution category");
+    const assigned = { metricCode: "first", categoryCode: "left" };
+    expect(() => prepareRsuWaveDisclosureCandidate([{
+      validMetricCodes: ["first"], metricCategories: [assigned, assigned],
+    }], distributionPolicy)).toThrow("invalid distribution category");
+    expect(() => prepareRsuWaveDisclosureCandidate([{
+      validMetricCodes: [], metricCategories: [assigned],
+    }], distributionPolicy)).toThrow("invalid distribution category");
+  });
+});
+
 describe("RSU closed-wave count candidates", () => {
   const wavePolicy = { ...policy, metricCodes: ["exposure", "impact"] };
 

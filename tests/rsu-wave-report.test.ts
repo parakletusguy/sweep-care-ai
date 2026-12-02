@@ -107,3 +107,56 @@ describe("RSU report counts from accepted answers", () => {
     ])], policy)).toThrow("does not match the report mapping");
   });
 });
+
+describe("RSU report distributions from accepted answers", () => {
+  const distributionPolicy = {
+    ...policy,
+    metrics: [{
+      code: "exposure",
+      allOf: [{ itemCode: "exposure" }],
+      distribution: { itemCode: "exposure", categories: [
+        { code: "reported", optionCodes: ["yes"] }, { code: "not-reported", optionCodes: ["no"] },
+      ] },
+    }, {
+      code: "impact",
+      allOf: [{ itemCode: "exposure", anyOf: ["yes"] }, { itemCode: "impact" }],
+      distribution: { itemCode: "impact", categories: [
+        { code: "higher", optionCodes: ["high"] }, { code: "lower", optionCodes: ["low"] },
+      ] },
+    }],
+  };
+
+  it("uses ordered categories and distinct eligible bases for exposure and impact", () => {
+    const department = (facultyCode: string, departmentCode: string) => {
+      const classification = [choice("faculty", facultyCode), choice("department", departmentCode)];
+      return [
+        ...records(15, [...classification, choice("exposure", "yes"), choice("impact", "low")]),
+        ...records(15, [...classification, choice("exposure", "yes"), choice("impact", "high")]),
+        ...records(30, [...classification, choice("exposure", "no")]),
+      ];
+    };
+    const result = prepareRsuWaveReportCandidate(wave, [
+      ...department("engineering", "civil"), ...department("science", "physics"),
+    ], distributionPolicy);
+
+    expect(result.metricCounts.map(({ cells }) => cells[0].validSubmissions)).toEqual([120, 60]);
+    expect(result.metricDistributions.map(({ categoryCodes, cells }) => ({ categoryCodes, total: cells[0] }))).toEqual([
+      { categoryCodes: ["reported", "not-reported"], total: { scope: "rsu", counts: [60, 60] } },
+      { categoryCodes: ["higher", "lower"], total: { scope: "rsu", counts: [30, 30] } },
+    ]);
+    expect(result.metricDistributions[1].cells).toContainEqual({
+      scope: "department", facultyCode: "engineering", departmentCode: "civil", counts: [15, 15],
+    });
+  });
+
+  it("rejects overlapping groups and an item outside the defined valid base", () => {
+    const metric = distributionPolicy.metrics[0];
+    const withCategories = [{ code: "one", optionCodes: ["yes"] }, { code: "two", optionCodes: ["yes", "no"] }];
+    expect(() => prepareRsuWaveReportCandidate(wave, [], { ...policy, metrics: [{
+      ...metric, distribution: { itemCode: "exposure", categories: withCategories },
+    }] })).toThrow("must partition the options");
+    expect(() => prepareRsuWaveReportCandidate(wave, [], { ...policy, metrics: [{
+      ...metric, distribution: { ...metric.distribution, itemCode: "faculty" },
+    }] })).toThrow("requires one answered single-choice item");
+  });
+});
