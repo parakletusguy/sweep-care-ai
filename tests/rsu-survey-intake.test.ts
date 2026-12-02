@@ -1,0 +1,146 @@
+import { describe, expect, it, vi } from "vitest";
+import { acceptRsuSurveyRequest } from "@/lib/rsu-pilot/survey-intake";
+
+const reference = "shared-reference";
+const campaign = {
+  id: "internal-campaign",
+  definition: {
+    noticeVersion: "notice-2",
+    questionnaireVersion: "questionnaire-3",
+    items: [{ code: "item", optionCodes: ["yes", "no"], maxSelections: 1, required: true, allowedNonAnswers: [] }],
+  },
+};
+const attemptKey = "22222222-2222-4222-a222-222222222abc";
+const answers = [{ itemCode: "item", response: { status: "answered", optionCodes: ["yes"] } }];
+const submission = { noticeVersion: "notice-2", questionnaireVersion: "questionnaire-3", answers };
+const payload = { ...submission, consent: true, attemptKey };
+const encoded = JSON.stringify(payload);
+
+function post(body: BodyInit = encoded, headers?: HeadersInit): Request {
+  const requestHeaders = new Headers({ "Content-Type": "application/json; charset=utf-8" });
+  new Headers(headers).forEach((value, name) => requestHeaders.set(name, value));
+  const init = { method: "POST", body, headers: requestHeaders, duplex: "half" as const };
+  return new Request(`https://example.test/rsu/${reference}`, init);
+}
+
+function fixtures() {
+  return {
+    maxBodyBytes: 1024,
+    loadOpenCampaign: vi.fn<Parameters<typeof acceptRsuSurveyRequest>[2]["loadOpenCampaign"]>().mockResolvedValue(campaign),
+    writeSubmission: vi.fn<Parameters<typeof acceptRsuSurveyRequest>[2]["writeSubmission"]>().mockResolvedValue("accepted"),
+  };
+}
+
+describe("RSU survey intake boundary", () => {
+  it("passes only the resolved campaign, retry key and canonical submission to the write operation", async () => {
+    const intake = fixtures();
+    intake.maxBodyBytes = new TextEncoder().encode(encoded).byteLength;
+    const request = post(encoded, {
+      Cookie: "synthetic-cookie=synthetic-value",
+      Authorization: "Bearer synthetic-session",
+      Referer: "https://example.test/identified",
+    });
+
+    const reply = await acceptRsuSurveyRequest(request, reference, intake);
+    expect(intake.loadOpenCampaign).toHaveBeenCalledExactlyOnceWith(reference);
+    expect(intake.writeSubmission).toHaveBeenCalledExactlyOnceWith({ campaignId: campaign.id, attemptKey, submission });
+    expect(reply.status).toBe(200);
+    expect(reply.headers.get("cache-control")).toBe("private, no-store, max-age=0");
+    expect(reply.headers.get("referrer-policy")).toBe("no-referrer");
+    expect(await reply.json()).toEqual({ accepted: true });
+  });
+
+  it.each([
+    [{ "Content-Type": "text/plain" }, 415, "unsupported_media_type"],
+    [{ "Content-Encoding": "gzip" }, 415, "unsupported_media_type"],
+    [{ "Content-Length": "1025" }, 413, "payload_too_large"],
+    [{ "Content-Length": "-1" }, 400, "invalid_submission"],
+  ] as const)("rejects invalid request headers before resolving a campaign", async (headers, status, error) => {
+    const intake = fixtures();
+    const reply = await acceptRsuSurveyRequest(post(encoded, headers), reference, intake);
+    expect(reply.status).toBe(status);
+    expect(await reply.json()).toEqual({ error });
+    expect(intake.loadOpenCampaign).not.toHaveBeenCalled();
+    expect(intake.writeSubmission).not.toHaveBeenCalled();
+  });
+
+  it("enforces the stream's byte limit even when the header claims a smaller body", async () => {
+    const intake = fixtures();
+    intake.maxBodyBytes = 6;
+    const cancel = vi.fn();
+    const stream = new ReadableStream<Uint8Array>({
+      start(controller) {
+        const encoder = new TextEncoder();
+        controller.enqueue(encoder.encode('"é'));
+        controller.enqueue(encoder.encode('éé"'));
+      },
+      cancel,
+    });
+
+    const reply = await acceptRsuSurveyRequest(post(stream, { "Content-Length": "1" }), reference, intake);
+    expect(reply.status).toBe(413);
+    expect(cancel).toHaveBeenCalledOnce();
+    expect(intake.loadOpenCampaign).not.toHaveBeenCalled();
+  });
+
+  it("rejects unreadable JSON before accessing campaign state", async () => {
+    const intake = fixtures();
+    const malformed = ["{", new Uint8Array([34, 195, 34])];
+    for (const body of malformed) {
+      const reply = await acceptRsuSurveyRequest(post(body), reference, intake);
+      expect(reply.status).toBe(400);
+      expect(await reply.json()).toEqual({ error: "invalid_submission" });
+    }
+    expect(intake.loadOpenCampaign).not.toHaveBeenCalled();
+  });
+
+  it("rejects stale versions and closed or unknown campaigns before a write", async () => {
+    const intake = fixtures();
+    const stale = post(JSON.stringify({ ...payload, noticeVersion: "old-notice" }));
+    const staleReply = await acceptRsuSurveyRequest(stale, reference, intake);
+    expect(staleReply.status).toBe(409);
+    expect(await staleReply.json()).toEqual({ error: "version_mismatch" });
+
+    intake.loadOpenCampaign.mockResolvedValue(null);
+    const closedReply = await acceptRsuSurveyRequest(post(), reference, intake);
+    expect(closedReply.status).toBe(404);
+    expect(await closedReply.json()).toEqual({ error: "campaign_unavailable" });
+    expect(intake.writeSubmission).not.toHaveBeenCalled();
+  });
+
+  it("gives a same-payload replay the same acknowledgement as the first write", async () => {
+    const intake = fixtures();
+    intake.writeSubmission.mockResolvedValueOnce("accepted").mockResolvedValueOnce("replayed");
+    const replies = await Promise.all([
+      acceptRsuSurveyRequest(post(), reference, intake),
+      acceptRsuSurveyRequest(post(), reference, intake),
+    ]);
+    for (const reply of replies) {
+      expect(reply.status).toBe(200);
+      expect(await reply.json()).toEqual({ accepted: true });
+    }
+    expect(intake.writeSubmission).toHaveBeenCalledTimes(2);
+    expect(intake.writeSubmission.mock.calls[0]).toEqual(intake.writeSubmission.mock.calls[1]);
+  });
+
+  it.each([
+    ["campaign_unavailable", 404],
+    ["version_mismatch", 409],
+    ["attempt_conflict", 409],
+  ] as const)("propagates the write operation's %s result", async (outcome, status) => {
+    const intake = fixtures();
+    intake.writeSubmission.mockResolvedValue(outcome);
+    const reply = await acceptRsuSurveyRequest(post(), reference, intake);
+    expect(reply.status).toBe(status);
+    expect(reply.headers.get("cache-control")).toBe("private, no-store, max-age=0");
+    expect(await reply.json()).toEqual({ error: outcome });
+  });
+
+  it("keeps storage failure details out of the response", async () => {
+    const intake = fixtures();
+    intake.writeSubmission.mockRejectedValue(new Error("synthetic storage internals"));
+    const reply = await acceptRsuSurveyRequest(post(), reference, intake);
+    expect(reply.status).toBe(503);
+    expect(await reply.json()).toEqual({ error: "intake_unavailable" });
+  });
+});

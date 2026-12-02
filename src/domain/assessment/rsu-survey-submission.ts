@@ -30,17 +30,15 @@ const submissionSchema = z.object({
   answers: z.array(answerSchema),
 }).strict();
 
+export type ValidatedRsuSurveySubmission = {
+  noticeVersion: string;
+  questionnaireVersion: string;
+  answers: z.infer<typeof answerSchema>[];
+};
+
 type SubmissionResult =
   | { ok: false; reason: "invalid_questionnaire" | "invalid_submission" | "version_mismatch" }
-  | {
-      ok: true;
-      attemptKey: string;
-      submission: {
-        noticeVersion: string;
-        questionnaireVersion: string;
-        answers: z.infer<typeof answerSchema>[];
-      };
-    };
+  | { ok: true; attemptKey: string; submission: ValidatedRsuSurveySubmission };
 
 function hasDuplicates(codes: readonly string[]): boolean {
   return new Set(codes).size !== codes.length;
