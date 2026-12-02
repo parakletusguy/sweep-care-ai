@@ -4,8 +4,9 @@ import { WorkspaceShell } from "@/components/workspace-shell";
 import { serverLocale } from "@/lib/server-locale";
 import type { uiText } from "@/lib/ui-copy";
 import { tenantName, workspaceContext } from "@/lib/workspace";
-import { disclosureStatus, reportId, reportSnapshot } from "../../rsu-report-data";
+import { disclosureStatus, reportId, reportSnapshot, sponsorStatus } from "../../rsu-report-data";
 import { DisclosureReview } from "./disclosure-review";
+import { SponsorSignoff } from "./sponsor-signoff";
 
 export const dynamic = "force-dynamic";
 export const metadata: Metadata = { robots: { index: false, follow: false }, referrer: "no-referrer" };
@@ -61,22 +62,24 @@ function CountTable({ title, headings, cells, t, locale }: {
 
 export default async function RsuReportReviewPage({ params, searchParams }: {
   params: Promise<{ snapshotId: string }>;
-  searchParams: Promise<{ tenant?: string; decision?: string }>;
+  searchParams: Promise<{ tenant?: string; decision?: string; signoff?: string }>;
 }) {
-  const [{ snapshotId }, { tenant, decision }] = await Promise.all([params, searchParams]);
+  const [{ snapshotId }, { tenant, decision, signoff }] = await Promise.all([params, searchParams]);
   const [{ supabase, membership }, { locale, t }] = await Promise.all([workspaceContext(tenant), serverLocale()]);
   const tenantId = reportId.safeParse(tenant);
   const snapshot = reportId.safeParse(snapshotId);
-  const [reply, decisionReply] = tenantId.success && snapshot.success && membership?.tenant_id === tenantId.data
+  const [reply, decisionReply, sponsorReply] = tenantId.success && snapshot.success && membership?.tenant_id === tenantId.data
     ? await Promise.all([
         supabase.rpc("sweep_read_rsu_report_candidate", { p_tenant: tenantId.data, p_snapshot: snapshot.data }),
         supabase.rpc("sweep_rsu_disclosure_status", { p_tenant: tenantId.data, p_snapshot: snapshot.data }),
+        supabase.rpc("sweep_rsu_sponsor_status", { p_tenant: tenantId.data, p_snapshot: snapshot.data }),
       ])
-    : [null, null];
+    : [null, null, null];
   const parsed = reply && !reply.error ? reportSnapshot.safeParse(reply.data) : null;
   const data = parsed?.success && parsed.data.snapshotId === snapshotId && tenantId.success
     ? { ...parsed.data, tenantId: tenantId.data } : null;
   const status = disclosureStatus.safeParse(decisionReply?.error ? null : decisionReply?.data);
+  const sponsor = sponsorStatus.safeParse(sponsorReply?.error ? null : sponsorReply?.data);
   const date = new Intl.DateTimeFormat(locale, { dateStyle: "medium", timeZone: "Africa/Lagos" });
 
   return (
@@ -86,7 +89,8 @@ export default async function RsuReportReviewPage({ params, searchParams }: {
       {data ? (
         <div className="space-y-5">
           <section className="panel space-y-3" aria-labelledby="report-review-status">
-            <h2 id="report-review-status" className="text-xl font-semibold">{t("Disclosure review required")}</h2>
+            <h2 id="report-review-status" className="text-xl font-semibold">{t(sponsor.success && sponsor.data.hasCurrentApprovals
+              ? "Disclosure review complete" : "Disclosure review required")}</h2>
             <p className="font-medium">{tenantName(membership?.sweep_tenants)}</p>
             <p>{t("Review these aggregate counts before any release. Withheld cells have no displayed count.")}</p>
             <dl className="grid gap-3 text-sm sm:grid-cols-2 lg:grid-cols-4">
@@ -110,6 +114,8 @@ export default async function RsuReportReviewPage({ params, searchParams }: {
           ))}
           <DisclosureReview status={status.success ? status.data : null} tenantId={data.tenantId}
             snapshotId={data.snapshotId} result={decision} t={t} />
+          <SponsorSignoff status={sponsor.success ? sponsor.data : null} tenantId={data.tenantId}
+            snapshotId={data.snapshotId} result={signoff} locale={locale} t={t} />
         </div>
       ) : <p className="panel">{t("This report review copy is unavailable.")}</p>}
     </WorkspaceShell>

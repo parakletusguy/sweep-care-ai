@@ -754,10 +754,14 @@ test("only assigned reviewers can open an immutable RSU report snapshot", async 
   );
   await database.query("insert into public.sweep_memberships(tenant_id,user_id,role) values ($1,$2,'WELLBEING_PROFESSIONAL'),($1,$3,'ORG_ADMIN')",
     [organization, accounts.WELLBEING_PROFESSIONAL.id, accounts.ORG_ADMIN.id]);
+  await database.query("insert into public.sweep_memberships(tenant_id,user_id,role) values ($1,$2,'HR_MANAGER')",
+    [organization, accounts.HR_MANAGER.id]);
   await database.query("insert into public.sweep_rsu_pilot_drafts (tenant_id,title) values ($1,'Report review fixture')", [organization]);
   await database.query("insert into public.sweep_rsu_pilot_review_copies (tenant_id,revision,title,description) values ($1,1,'Report review fixture','')", [organization]);
   await database.query("insert into private.sweep_rsu_report_reviewers (tenant_id,user_id,review_role) values ($1,$2,'PRIVACY_LEAD')",
     [organization, accounts.WELLBEING_PROFESSIONAL.id]);
+  await database.query("insert into private.sweep_rsu_report_reviewers (tenant_id,user_id,review_role) values ($1,$2,'VICE_CHANCELLOR')",
+    [organization, accounts.HR_MANAGER.id]);
   await database.query("select private.sweep_save_rsu_report_candidate($1,$2,1,$3,'notice-1','instrument-2','policy-3',$4)",
     [organization, snapshot, randomUUID(), JSON.stringify({
       submissionCounts: [{ scope: "rsu", validSubmissions: 75 }, { scope: "faculty", facultyCode: "test-faculty", validSubmissions: null }],
@@ -769,6 +773,7 @@ test("only assigned reviewers can open an immutable RSU report snapshot", async 
 
   const reviewerContext = await browser.newContext();
   const otherContext = await browser.newContext();
+  const sponsorContext = await browser.newContext();
   try {
     const reviewer = await reviewerContext.newPage();
     reviewer.setDefaultTimeout(10_000);
@@ -814,14 +819,34 @@ test("only assigned reviewers can open an immutable RSU report snapshot", async 
     await expect(other.getByText("This report review copy is unavailable.")).toBeVisible();
     await expect(other.getByRole("table")).toHaveCount(0);
 
+    const sponsorPage = await sponsorContext.newPage();
+    await signIn(sponsorPage, "HR_MANAGER");
+    await sponsorPage.goto(reportPath);
+    const sponsorSignoff = sponsorPage.getByRole("region", { name: "Vice-Chancellor sign-off" });
+    await expect(sponsorSignoff.getByText("Both current disclosure approvals are required.")).toBeVisible();
+    await expect(sponsorSignoff.getByRole("button", { name: "Record sponsor approval" })).toHaveCount(0);
+    await database.query("insert into private.sweep_rsu_report_reviewers (tenant_id,user_id,review_role) values ($1,$2,'METHODS_REVIEWER')",
+      [organization, accounts.ORG_ADMIN.id]);
+    await other.reload();
+    const methods = other.getByRole("region", { name: "Disclosure decisions" });
+    await methods.getByRole("radio", { name: "Approve for sponsor review" }).check();
+    await methods.getByRole("checkbox", { name: /I reviewed this saved snapshot/ }).check();
+    await methods.getByRole("button", { name: "Save disclosure decision" }).click();
+    await expect(methods.getByText("Approved", { exact: true })).toHaveCount(2);
+    await sponsorPage.reload();
+    await sponsorSignoff.getByRole("checkbox", { name: /I approve the scope and release/ }).check();
+    await sponsorSignoff.getByRole("button", { name: "Record sponsor approval" }).click();
+    await expect(sponsorSignoff.getByText("The Vice-Chancellor approved this snapshot for release.")).toBeVisible();
+    await expect(sponsorSignoff.getByRole("button", { name: "Record sponsor approval" })).toHaveCount(0);
+
     await database.query("delete from private.sweep_rsu_report_reviewers where tenant_id = $1", [organization]);
     await reviewer.reload();
     await expect(reviewer.getByText("This report review copy is unavailable.")).toBeVisible();
-    const audit = await database.query("select actor_id, details from public.sweep_audit_events where tenant_id = $1 and resource_id = $2 and action = 'RSU_REPORT_CANDIDATE_READ'",
-      [organization, snapshot]);
+    const audit = await database.query("select actor_id, details from public.sweep_audit_events where tenant_id = $1 and resource_id = $2 and actor_id = $3 and action = 'RSU_REPORT_CANDIDATE_READ'",
+      [organization, snapshot, accounts.WELLBEING_PROFESSIONAL.id]);
     expect(audit.rows.length).toBeGreaterThanOrEqual(2);
     for (const row of audit.rows) expect(row).toEqual({ actor_id: accounts.WELLBEING_PROFESSIONAL.id, details: {} });
   } finally {
-    await Promise.all([reviewerContext.close(), otherContext.close()]);
+    await Promise.all([reviewerContext.close(), otherContext.close(), sponsorContext.close()]);
   }
 });

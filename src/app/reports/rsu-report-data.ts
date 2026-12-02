@@ -10,7 +10,7 @@ const reviewRole = z.enum(["PRIVACY_LEAD", "METHODS_REVIEWER"]);
 const reviewDecision = z.enum(["APPROVE", "REQUEST_CHANGES"]);
 
 export const disclosureStatus = z.object({
-  reviewRole: reviewRole.nullable(),
+  reviewRole: z.union([reviewRole, z.literal("VICE_CHANCELLOR")]).nullable(),
   privacyDecision: reviewDecision.nullable(),
   methodsDecision: reviewDecision.nullable(),
   hasDecided: z.boolean(),
@@ -23,6 +23,14 @@ export const disclosureDecisionInput = z.object({
   decision: reviewDecision,
   confirmed: z.literal("on"),
 });
+
+export const sponsorStatus = z.object({
+  isSponsor: z.boolean(),
+  approvedAt: date.nullable(),
+  hasCurrentApprovals: z.boolean(),
+}).strict();
+
+export const sponsorSignoffInput = disclosureDecisionInput.pick({ tenantId: true, snapshotId: true, confirmed: true });
 
 export const reportIndex = z.array(z.object({
   snapshot_id: reportId,

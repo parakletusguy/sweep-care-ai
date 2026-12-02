@@ -44,7 +44,7 @@ export function DisclosureReview({ status, tenantId, snapshotId, result, t }: {
           </dl>
           {result === "unavailable" && <p role="alert">{t("The disclosure decision could not be saved.")}</p>}
           {result === "conflict" && <p role="alert">{t("A disclosure decision is already recorded for this review.")}</p>}
-          {status.reviewRole && !status.hasDecided && !ownDecision && (
+          {(status.reviewRole === "PRIVACY_LEAD" || status.reviewRole === "METHODS_REVIEWER") && !status.hasDecided && !ownDecision && (
             <form action={recordDecision} className="space-y-4 border-t pt-4">
               <input type="hidden" name="tenantId" value={tenantId} />
               <input type="hidden" name="snapshotId" value={snapshotId} />

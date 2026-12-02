@@ -406,6 +406,41 @@ begin
 end $$;
 
 reset role;
+insert into private.sweep_rsu_report_reviewers(tenant_id, user_id, review_role) values
+  (current_setting('sweep_test.tenant')::uuid, current_setting('sweep_test.officer')::uuid, 'VICE_CHANCELLOR');
+do $$
+declare v_new uuid := gen_random_uuid();
+begin
+  insert into private.sweep_rsu_report_candidates
+    (tenant_id, id, review_revision, campaign_id, notice_version, questionnaire_version, policy_version, body)
+  select tenant_id, v_new, review_revision, campaign_id, notice_version, questionnaire_version, policy_version, body
+    from private.sweep_rsu_report_candidates
+    where tenant_id = current_setting('sweep_test.tenant')::uuid and id = current_setting('sweep_test.rsu_candidate')::uuid;
+  perform set_config('sweep_test.rsu_sponsor_candidate', v_new::text, true);
+end $$;
+set local role authenticated;
+do $$
+declare
+  v_tenant uuid := current_setting('sweep_test.tenant')::uuid;
+  v_snapshot uuid := current_setting('sweep_test.rsu_sponsor_candidate')::uuid;
+begin
+  perform set_config('request.jwt.claims', jsonb_build_object('sub',current_setting('sweep_test.officer'),'role','authenticated')::text,true);
+  if public.sweep_record_rsu_report_signoff(v_tenant, current_setting('sweep_test.rsu_candidate')::uuid) is distinct from 'disclosure_pending'
+    or public.sweep_record_rsu_report_signoff(v_tenant, v_snapshot) is distinct from 'disclosure_pending' then
+    raise exception 'FAIL: sponsor can sign off with rejected or missing disclosure decisions';
+  end if;
+  perform set_config('request.jwt.claims', jsonb_build_object('sub',current_setting('sweep_test.pro'),'role','authenticated')::text,true);
+  if public.sweep_record_rsu_disclosure_decision(v_tenant, v_snapshot, 'PRIVACY_LEAD', 'APPROVE') is distinct from 'recorded' then
+    raise exception 'FAIL: privacy approval on revised candidate';
+  end if;
+  perform set_config('request.jwt.claims', jsonb_build_object('sub',current_setting('sweep_test.admin'),'role','authenticated')::text,true);
+  if public.sweep_record_rsu_disclosure_decision(v_tenant, v_snapshot, 'METHODS_REVIEWER', 'APPROVE') is distinct from 'recorded'
+    or public.sweep_record_rsu_report_signoff(v_tenant, v_snapshot) is distinct from 'unavailable' then
+    raise exception 'FAIL: methods approval or sponsor access boundary';
+  end if;
+end $$;
+
+reset role;
 update public.sweep_memberships set is_active = false
   where tenant_id = current_setting('sweep_test.tenant')::uuid and user_id = current_setting('sweep_test.pro')::uuid;
 set local role authenticated;
@@ -417,6 +452,31 @@ do $$begin
     or public.sweep_record_rsu_disclosure_decision(current_setting('sweep_test.tenant')::uuid, current_setting('sweep_test.rsu_candidate')::uuid,
       'PRIVACY_LEAD', 'APPROVE') is distinct from 'unavailable' then
     raise exception 'FAIL: inactive reviewer still has decision access';
+  end if;
+  perform set_config('request.jwt.claims', jsonb_build_object('sub',current_setting('sweep_test.officer'),'role','authenticated')::text,true);
+  if public.sweep_record_rsu_report_signoff(current_setting('sweep_test.tenant')::uuid, current_setting('sweep_test.rsu_sponsor_candidate')::uuid)
+    is distinct from 'disclosure_pending' then
+    raise exception 'FAIL: a former reviewer approval satisfies sponsor sign-off';
+  end if;
+end $$;
+
+reset role;
+update public.sweep_memberships set is_active = true
+  where tenant_id = current_setting('sweep_test.tenant')::uuid and user_id = current_setting('sweep_test.pro')::uuid;
+set local role authenticated;
+do $$
+declare
+  v_tenant uuid := current_setting('sweep_test.tenant')::uuid;
+  v_snapshot uuid := current_setting('sweep_test.rsu_sponsor_candidate')::uuid;
+begin
+  if public.sweep_record_rsu_report_signoff(v_tenant, v_snapshot) is distinct from 'signed' then
+    raise exception 'FAIL: sponsor could not approve a reviewed snapshot';
+  end if;
+  if public.sweep_record_rsu_report_signoff(v_tenant, v_snapshot) is distinct from 'already_signed' then
+    raise exception 'FAIL: sponsor approval retry was not repeat-safe';
+  end if;
+  if public.sweep_rsu_sponsor_status(v_tenant, v_snapshot) ->> 'approvedAt' is null then
+    raise exception 'FAIL: recorded sponsor approval not visible';
   end if;
 end $$;
 
@@ -432,6 +492,12 @@ do $$begin
     and resource_id = current_setting('sweep_test.rsu_candidate')
     and details in ('{"reviewRole":"PRIVACY_LEAD","decision":"APPROVE"}'::jsonb,'{"reviewRole":"METHODS_REVIEWER","decision":"REQUEST_CHANGES"}'::jsonb)) <> 2 then
     raise exception 'FAIL: missing or duplicate disclosure decision audits';
+  end if;
+  if (select count(*) from public.sweep_audit_events where action = 'RSU_REPORT_SPONSOR_SIGNOFF'
+    and tenant_id = current_setting('sweep_test.tenant')::uuid
+    and actor_id = current_setting('sweep_test.officer')::uuid
+    and resource_id = current_setting('sweep_test.rsu_sponsor_candidate') and details = '{}'::jsonb) <> 1 then
+    raise exception 'FAIL: missing or duplicate sponsor audit';
   end if;
 end $$;
 rollback;

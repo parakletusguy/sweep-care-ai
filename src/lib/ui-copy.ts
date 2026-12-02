@@ -3,6 +3,23 @@ import type { Locale } from "./locale";
 /** Reviewed interface copy only. Assessment questions and source excerpts are
  * intentionally excluded: translating them does not validate an instrument. */
 export const uiTranslations = {
+  "Disclosure review complete": ["Examen de la confidentialité terminé", "Revisión del riesgo de divulgación completada"],
+  "Vice-Chancellor sign-off": ["Approbation du vice-chancelier", "Aprobación del vicerrector"],
+  "The sponsor sign-off could not be saved.": ["L’approbation du commanditaire n’a pas pu être enregistrée.", "No se pudo guardar la aprobación del patrocinador."],
+  "Both current disclosure approvals are required.": ["Les deux approbations en vigueur sont requises.", "Se requieren las dos aprobaciones vigentes."],
+  "The Vice-Chancellor approved this snapshot for release.": ["Le vice-chancelier a approuvé la diffusion de cette copie.", "El vicerrector aprobó la publicación de esta copia."],
+  "Approved on": ["Approuvé le", "Aprobado el"],
+  "I approve the scope and release of this exact aggregate snapshot.": [
+    "J’approuve le périmètre et la diffusion de cette copie exacte des résultats agrégés.",
+    "Apruebo el alcance y la publicación de esta copia exacta de los resultados agregados.",
+  ],
+  "This records your decision. Report distribution is a separate step.": [
+    "Cette action enregistre votre décision. La diffusion du rapport se fait lors d’une étape distincte.",
+    "Esta acción registra tu decisión. El informe se distribuye en un paso aparte.",
+  ],
+  "Record sponsor approval": ["Enregistrer l’approbation du commanditaire", "Registrar la aprobación del patrocinador"],
+  "Awaiting Vice-Chancellor sign-off.": ["En attente de l’approbation du vice-chancelier.", "Pendiente de la aprobación del vicerrector."],
+  "Sponsor sign-off status is unavailable.": ["L’état de l’approbation est indisponible.", "El estado de la aprobación no está disponible."],
   "Disclosure decisions": ["Décisions sur la confidentialité", "Decisiones sobre la divulgación"],
   "Privacy lead": ["Responsable de la confidentialité", "Responsable de privacidad"],
   "Methods reviewer": ["Responsable de la révision méthodologique", "Revisor de metodología"],
