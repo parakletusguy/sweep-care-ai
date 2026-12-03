@@ -1142,6 +1142,8 @@ test("only assigned reviewers can open an immutable RSU report snapshot", async 
 
     await database.query("delete from private.sweep_rsu_report_reviewers where tenant_id = $1", [organization]);
     await reviewer.reload();
+    await expect(reviewer.getByText("This distribution review is unavailable.")).toBeVisible();
+    await reviewer.goto(reportPath);
     await expect(reviewer.getByText("This report review copy is unavailable.")).toBeVisible();
     const audit = await database.query("select actor_id, details from public.sweep_audit_events where tenant_id = $1 and resource_id = $2 and actor_id = $3 and action = 'RSU_REPORT_CANDIDATE_READ'",
       [organization, snapshot, accounts.WELLBEING_PROFESSIONAL.id]);
