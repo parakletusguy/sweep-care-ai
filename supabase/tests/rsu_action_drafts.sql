@@ -15,6 +15,7 @@ declare
   v_follow_up uuid := gen_random_uuid();
   v_overlap uuid := gen_random_uuid();
   v_other_policy uuid := gen_random_uuid();
+  v_expired_follow_up_manifest uuid := gen_random_uuid();
   v_comparison uuid := gen_random_uuid();
   v_changes_requested uuid := gen_random_uuid();
   v_action uuid := gen_random_uuid();
@@ -61,6 +62,11 @@ begin
     '{"submissionCounts":[{"scope":"rsu","validSubmissions":30}],"metricCounts":[],"metricDistributions":[]}');
   insert into private.sweep_rsu_report_signoffs (tenant_id, snapshot_id, sponsor_id)
     values (v_tenant, v_snapshot, v_sponsor);
+  insert into private.sweep_rsu_release_manifests (tenant_id, id, snapshot_id, opened_on, closed_on, population_version, expires_at, audience, findings)
+    values (v_tenant, v_snapshot, v_snapshot, date '2020-01-01', date '2020-02-03', 'test-staff-policy', now() + interval '1 day',
+      jsonb_build_object(v_planner::text, true, v_owner::text, false, v_sponsor::text, false, v_privacy::text, false, v_methods::text, false), '[]');
+  insert into private.sweep_rsu_report_distributions (tenant_id, snapshot_id, manifest_id, released_by)
+    values (v_tenant, v_snapshot, v_snapshot, v_sponsor);
   insert into private.sweep_rsu_report_reviewers (tenant_id, user_id, review_role)
     values (v_tenant, v_sponsor, 'VICE_CHANCELLOR'), (v_tenant, v_privacy, 'PRIVACY_LEAD'), (v_tenant, v_methods, 'METHODS_REVIEWER');
   insert into private.sweep_rsu_report_release_audience (tenant_id, snapshot_id, user_id, can_plan_actions) values
@@ -233,6 +239,14 @@ begin
   from (values (v_follow_up, 'test-policy'), (v_overlap, 'test-policy'), (v_other_policy, 'test-policy-2')) as sample(snapshot, policy_version);
   insert into private.sweep_rsu_report_signoffs (tenant_id, snapshot_id, sponsor_id) values
     (v_tenant, v_follow_up, v_sponsor), (v_tenant, v_overlap, v_sponsor), (v_tenant, v_other_policy, v_sponsor);
+  insert into private.sweep_rsu_release_manifests (tenant_id, id, snapshot_id, opened_on, closed_on, population_version, expires_at, audience, findings)
+  select v_tenant, fixture.manifest_id, fixture.snapshot_id, date '2020-03-05', date '2020-04-01', 'test-staff-policy', fixture.expires_at,
+    jsonb_build_object(v_privacy::text, false, v_methods::text, false, v_owner::text, false), '[]'
+  from (values (v_follow_up, v_follow_up, now() + interval '1 day'), (v_overlap, v_overlap, now() + interval '1 day'),
+    (v_other_policy, v_other_policy, now() + interval '1 day'), (v_expired_follow_up_manifest, v_follow_up, statement_timestamp()))
+    as fixture(manifest_id, snapshot_id, expires_at);
+  insert into private.sweep_rsu_report_distributions (tenant_id, snapshot_id, manifest_id, released_by) values
+    (v_tenant, v_follow_up, v_follow_up, v_sponsor), (v_tenant, v_overlap, v_overlap, v_sponsor), (v_tenant, v_other_policy, v_other_policy, v_sponsor);
   insert into private.sweep_rsu_release_waves (tenant_id, snapshot_id, opened_on, closed_on, population_version) values
     (v_tenant, v_snapshot, date '2020-01-01', date '2020-02-03', 'test-staff-policy'),
     (v_tenant, v_follow_up, date '2020-03-05', date '2020-04-01', 'test-staff-policy'),
@@ -314,6 +328,24 @@ begin
     raise exception 'A previous decision stayed eligible after reviewer release access was withdrawn';
   end if;
 
+  -- Keep all grants in storage while simulating a released report at its expiry boundary.
+  insert into private.sweep_rsu_report_release_audience (tenant_id, snapshot_id, user_id) values (v_tenant, v_follow_up, v_privacy);
+  update private.sweep_rsu_report_distributions set manifest_id = v_expired_follow_up_manifest
+    where tenant_id = v_tenant and snapshot_id = v_follow_up;
+  if not exists (select 1 from private.sweep_rsu_report_release_grants where tenant_id = v_tenant and snapshot_id = v_follow_up and user_id = v_owner)
+    or private.sweep_read_rsu_distributed_report(v_tenant, v_follow_up) is not null
+    or private.sweep_read_rsu_action_outcome(v_tenant, v_comparison) is not null
+    or private.sweep_read_rsu_follow_up_workspace(v_tenant, v_action, v_follow_up, 'workload') -> 'approved' is distinct from '[]'::jsonb
+    or private.sweep_read_rsu_action_plan(v_tenant, v_action) is null then
+    raise exception 'Follow-up expiry did not close only the paths to the expired release';
+  end if;
+  perform set_config('request.jwt.claims', jsonb_build_object('sub', v_methods)::text, true);
+  if private.sweep_decide_rsu_action_follow_up(v_tenant, v_comparison, v_action, v_follow_up, 'workload', 'APPROVE') is distinct from 'unavailable'
+    or private.sweep_read_rsu_follow_up_workspace(v_tenant, v_action, v_follow_up, 'workload') -> 'review' is distinct from 'null'::jsonb then
+    raise exception 'A reviewer could inspect or act on an expired follow-up pair';
+  end if;
+  perform set_config('request.jwt.claims', jsonb_build_object('sub', v_owner)::text, true);
+
   delete from private.sweep_rsu_report_release_audience
     where tenant_id = v_tenant and snapshot_id = v_snapshot and user_id = v_owner;
   if private.sweep_read_rsu_action_plan(v_tenant, v_action) is not null then
@@ -321,6 +353,38 @@ begin
   end if;
   if private.sweep_record_rsu_action_delivery(v_tenant, v_action, 'START') is distinct from 'unavailable' then
     raise exception 'Revoking the release audience still allowed delivery writes';
+  end if;
+
+  insert into private.sweep_rsu_report_release_audience (tenant_id, snapshot_id, user_id) values (v_tenant, v_snapshot, v_owner);
+
+  insert into private.sweep_rsu_release_manifests (tenant_id, id, snapshot_id, opened_on, closed_on, population_version, expires_at, audience, findings)
+    select tenant_id, gen_random_uuid(), snapshot_id, opened_on, closed_on, population_version, statement_timestamp(), audience, findings
+    from private.sweep_rsu_release_manifests where tenant_id = v_tenant and id = v_snapshot
+    returning id into v_expired_follow_up_manifest;
+  update private.sweep_rsu_report_distributions set manifest_id = v_expired_follow_up_manifest
+    where tenant_id = v_tenant and snapshot_id = v_snapshot;
+  if private.sweep_read_rsu_action_plan(v_tenant, v_action) is not null
+    or private.sweep_record_rsu_action_delivery(v_tenant, v_action, 'START') is distinct from 'unavailable' then
+    raise exception 'Baseline expiry left owner reads or delivery writes open';
+  end if;
+  perform set_config('request.jwt.claims', jsonb_build_object('sub', v_planner)::text, true);
+  if private.sweep_list_rsu_action_workspace(v_tenant) is distinct from '{"actions":[],"findings":[]}'::jsonb
+    or private.sweep_read_rsu_action_plan(v_tenant, v_action) is not null
+    or private.sweep_rsu_action_draft_context(v_tenant, v_snapshot, 'workload') is not null
+    or private.sweep_save_rsu_action_draft(v_tenant, v_action, v_snapshot, 'workload',
+      'Review workload', v_planner, 'NGN', 20000, 25, v_review, v_milestones) is distinct from 'unavailable' then
+    raise exception 'Baseline expiry left a planner path open';
+  end if;
+  perform set_config('request.jwt.claims', jsonb_build_object('sub', v_sponsor)::text, true);
+  if private.sweep_decide_rsu_action_plan(v_tenant, v_action, 'APPROVE', 'Approved synthetic action') is distinct from 'unavailable' then
+    raise exception 'Baseline expiry left sponsor decisions open';
+  end if;
+  perform set_config('request.jwt.claims', jsonb_build_object('sub', v_privacy)::text, true);
+  if private.sweep_withdraw_rsu_report_distribution(v_tenant, v_snapshot) is distinct from 'withdrawn' then
+    raise exception 'An expired report could not be withdrawn';
+  end if;
+  if exists (select 1 from private.sweep_rsu_report_release_grants where tenant_id = v_tenant and snapshot_id = v_snapshot) then
+    raise exception 'Withdrawal retained expired grants in storage';
   end if;
 end;
 $$;

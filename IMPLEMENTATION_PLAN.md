@@ -47,7 +47,7 @@ Check an item when its evidence is verified. Items marked **In progress** are un
 - [x] Verify through Reports that planners draft from a released finding, the Vice-Chancellor decides, and the owner records milestones and spend. Verify denial before release, without audience access, and after access is withdrawn. [Action workspace journey](https://github.com/parakletusguy/sweep-care-ai/actions/runs/47014306452)
 - [x] Verify that two reviewers can open the same pair, save separately and give the owner the approved outcome with both valid counts. Verify that withdrawing follow-up report access hides the result. [Follow-up browser journey](https://github.com/parakletusguy/sweep-care-ai/actions/runs/47015878541)
 - [x] Verify restricted distribution against a synthetic signed snapshot and its exact reviewed audience. Confirm that withheld cells cannot become action findings, and withdrawal removes report and action access. [Isolated distribution run](https://github.com/parakletusguy/sweep-care-ai/actions/runs/47053346011)
-- [ ] Connect the authorized closed-wave source and release workspace, configure RSU-approved assignments and audience, and verify retention and access expiry across reports and actions.
+- [ ] **In progress** Verify that distribution expiry closes report, action and follow-up access together. Connect the authorized closed-wave source and release workspace, configure RSU-approved assignments and audience, and verify retention.
 - [ ] Connect authorized report releases to the action workspace and verify scheduling of approved follow-up windows. [Action plan design](./docs/RSU_PILOT_PHASE0.md#action-planning-from-a-released-finding)
 
 ### Phase 4 · Pilot readiness and release

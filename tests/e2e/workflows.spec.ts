@@ -1091,6 +1091,15 @@ test("RSU planners, sponsors and owners use the protected action workspace", asy
   const privacyId = accounts.SAFEGUARDING_OFFICER.id;
   const methodsId = accounts.TRAINER_FACILITATOR.id;
 
+  async function seedDistribution(snapshotId: string, opensOn: string, closesOn: string, audience: Record<string, boolean>) {
+    await database.query(`insert into private.sweep_rsu_report_signoffs (tenant_id,snapshot_id,sponsor_id) values ($1,$2,$3)`,
+      [organization, snapshotId, sponsorId]);
+    await database.query(`insert into private.sweep_rsu_release_manifests (tenant_id,id,snapshot_id,opened_on,closed_on,population_version,expires_at,audience,findings)
+      values ($1,$2,$2,$3,$4,'test-staff',now()+interval '1 day',$5,'[]')`, [organization, snapshotId, opensOn, closesOn, audience]);
+    await database.query(`insert into private.sweep_rsu_report_distributions (tenant_id,snapshot_id,manifest_id,released_by)
+      values ($1,$2,$2,$3)`, [organization, snapshotId, sponsorId]);
+  }
+
   await database.query("insert into public.sweep_tenants(id,slug,name,sector) values($1,$2,'Action browser organization','school')", [organization, `action-${run}`]);
   await database.query("insert into public.sweep_memberships(tenant_id,user_id,role) values($1,$2,'ORG_ADMIN'),($1,$3,'HR_MANAGER'),($1,$4,'WELLBEING_PROFESSIONAL'),($1,$5,'ORG_ADMIN')",
     [organization, plannerId, ownerId, sponsorId, accounts.PARTICIPANT.id]);
@@ -1101,7 +1110,7 @@ test("RSU planners, sponsors and owners use the protected action workspace", asy
     submissionCounts: [{ scope: "rsu", validSubmissions: 30 }], metricCounts: [], metricDistributions: [],
   }]);
   await database.query("insert into private.sweep_rsu_report_reviewers (tenant_id,user_id,review_role) values ($1,$2,'VICE_CHANCELLOR')", [organization, sponsorId]);
-  await database.query("insert into private.sweep_rsu_report_signoffs (tenant_id,snapshot_id,sponsor_id) values ($1,$2,$3)", [organization, snapshot, sponsorId]);
+  await seedDistribution(snapshot, "2020-01-01", "2020-02-03", { [plannerId]: true, [ownerId]: false, [sponsorId]: false, [privacyId]: false, [methodsId]: false });
   await database.query(`insert into private.sweep_rsu_report_release_audience (tenant_id,snapshot_id,user_id,can_plan_actions)
     values ($1,$2,$3,true),($1,$2,$4,false),($1,$2,$5,false)`, [organization, snapshot, plannerId, ownerId, sponsorId]);
 
@@ -1190,7 +1199,7 @@ test("RSU planners, sponsors and owners use the protected action workspace", asy
       values ($1,$2,1,$3,'test-notice','test-questionnaire','test-policy',$4)`, [organization, followUpSnapshot, randomUUID(), {
       submissionCounts: [{ scope: "rsu", validSubmissions: 22 }], metricCounts: [], metricDistributions: [],
     }]);
-    await database.query("insert into private.sweep_rsu_report_signoffs (tenant_id,snapshot_id,sponsor_id) values ($1,$2,$3)", [organization, followUpSnapshot, sponsorId]);
+    await seedDistribution(followUpSnapshot, "2020-03-05", "2020-04-01", { [ownerId]: false, [privacyId]: false, [methodsId]: false });
     await database.query(`insert into private.sweep_rsu_release_waves (tenant_id,snapshot_id,opened_on,closed_on,population_version)
       values ($1,$2,'2020-01-01','2020-02-03','test-staff'),($1,$3,'2020-03-05','2020-04-01','test-staff')`, [organization, snapshot, followUpSnapshot]);
     await database.query(`insert into private.sweep_rsu_released_findings (tenant_id,snapshot_id,finding_code,affected_group,evidence_reference,
