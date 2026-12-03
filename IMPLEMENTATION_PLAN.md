@@ -44,7 +44,7 @@ Check an item when its evidence is verified. Items marked **In progress** are un
 - [x] Verify private storage of action drafts, budgets and milestones with synthetic releases. Check the planner, owner and sponsor permissions, and verify that the sponsor decision and audit record survive retries. [Isolated database run](https://github.com/parakletusguy/sweep-care-ai/actions/runs/47010501745)
 - [x] Verify that the assigned owner can start delivery after sponsor approval, record each milestone once and close the action with the final spend. Preserve the original budget and verify that removing report access blocks delivery writes. [Isolated delivery run](https://github.com/parakletusguy/sweep-care-ai/actions/runs/47011047144)
 - [ ] Connect the writer to the authorized closed-wave source, configure the approved reviewer assignments and report audience, and verify restricted distribution and retention.
-- [ ] **In progress** Connect the action workspace to authorized report releases and persist the joint review of comparable follow-up findings for each completed action. [Action plan design](./docs/RSU_PILOT_PHASE0.md#action-planning-from-a-released-finding)
+- [ ] **In progress** Verify persisted joint review of exact follow-up findings, then connect the action workspace to authorized report releases. [Action plan design](./docs/RSU_PILOT_PHASE0.md#action-planning-from-a-released-finding)
 
 ### Phase 4 · Pilot readiness and release
 

@@ -8,8 +8,15 @@ declare
   v_planner uuid := gen_random_uuid();
   v_owner uuid := gen_random_uuid();
   v_sponsor uuid := gen_random_uuid();
+  v_privacy uuid := gen_random_uuid();
+  v_methods uuid := gen_random_uuid();
   v_other_user uuid := gen_random_uuid();
   v_snapshot uuid := gen_random_uuid();
+  v_follow_up uuid := gen_random_uuid();
+  v_overlap uuid := gen_random_uuid();
+  v_other_policy uuid := gen_random_uuid();
+  v_comparison uuid := gen_random_uuid();
+  v_changes_requested uuid := gen_random_uuid();
   v_action uuid := gen_random_uuid();
   v_review date := date '2028-06-01';
   v_milestones jsonb := '[{"title":"Agree changes","dueOn":"2028-05-14"},{"title":"Review progress","dueOn":"2028-05-30"}]';
@@ -23,7 +30,10 @@ begin
     or has_table_privilege('authenticated', 'private.sweep_rsu_released_findings', 'insert')
     or has_function_privilege('authenticated', 'private.sweep_read_rsu_action_plan(uuid,uuid)', 'execute')
     or has_function_privilege('authenticated', 'private.sweep_decide_rsu_action_plan(uuid,uuid,text,text)', 'execute')
-    or has_function_privilege('authenticated', 'private.sweep_record_rsu_action_delivery(uuid,uuid,text,integer,text,bigint)', 'execute') then
+    or has_function_privilege('authenticated', 'private.sweep_record_rsu_action_delivery(uuid,uuid,text,integer,text,bigint)', 'execute')
+    or has_function_privilege('authenticated', 'private.sweep_comparable_rsu_action_pair(uuid,uuid,uuid,text)', 'execute')
+    or has_function_privilege('authenticated', 'private.sweep_decide_rsu_action_follow_up(uuid,uuid,uuid,uuid,text,text)', 'execute')
+    or has_function_privilege('authenticated', 'private.sweep_read_rsu_action_outcome(uuid,uuid)', 'execute') then
     raise exception 'Action draft storage or its private transaction is exposed';
   end if;
 
@@ -31,13 +41,16 @@ begin
     (v_planner, v_planner::text || '@example.invalid', now()),
     (v_owner, v_owner::text || '@example.invalid', now()),
     (v_sponsor, v_sponsor::text || '@example.invalid', now()),
+    (v_privacy, v_privacy::text || '@example.invalid', now()),
+    (v_methods, v_methods::text || '@example.invalid', now()),
     (v_other_user, v_other_user::text || '@example.invalid', now());
   insert into public.sweep_tenants (id, slug, name, sector) values
     (v_tenant, 'actions-' || v_tenant, 'Action test organization', 'school'),
     (v_other_tenant, 'actions-' || v_other_tenant, 'Other test organization', 'school');
   insert into public.sweep_memberships (tenant_id, user_id, role) values
     (v_tenant, v_planner, 'ORG_ADMIN'), (v_tenant, v_owner, 'HR_MANAGER'),
-    (v_tenant, v_sponsor, 'ORG_ADMIN'), (v_other_tenant, v_other_user, 'ORG_ADMIN');
+    (v_tenant, v_sponsor, 'ORG_ADMIN'), (v_tenant, v_privacy, 'WELLBEING_PROFESSIONAL'),
+    (v_tenant, v_methods, 'ORG_ADMIN'), (v_other_tenant, v_other_user, 'ORG_ADMIN');
   insert into public.sweep_rsu_pilot_drafts (tenant_id, title) values (v_tenant, 'Synthetic pilot');
   insert into public.sweep_rsu_pilot_review_copies (tenant_id, revision, title, description)
     values (v_tenant, 1, 'Synthetic pilot', '');
@@ -48,7 +61,7 @@ begin
   insert into private.sweep_rsu_report_signoffs (tenant_id, snapshot_id, sponsor_id)
     values (v_tenant, v_snapshot, v_sponsor);
   insert into private.sweep_rsu_report_reviewers (tenant_id, user_id, review_role)
-    values (v_tenant, v_sponsor, 'VICE_CHANCELLOR');
+    values (v_tenant, v_sponsor, 'VICE_CHANCELLOR'), (v_tenant, v_privacy, 'PRIVACY_LEAD'), (v_tenant, v_methods, 'METHODS_REVIEWER');
   insert into private.sweep_rsu_report_release_audience (tenant_id, snapshot_id, user_id, can_plan_actions) values
     (v_tenant, v_snapshot, v_planner, true), (v_tenant, v_snapshot, v_owner, false);
 
@@ -58,9 +71,9 @@ begin
     raise exception 'A signed candidate was accepted without an explicit released finding';
   end if;
   insert into private.sweep_rsu_released_findings (tenant_id, snapshot_id, finding_code, affected_group,
-    evidence_reference, method_note, valid_submissions, measure_code, measure_version, measure_unit, baseline_value)
+    evidence_reference, method_note, valid_submissions, measure_code, measure_version, measure_unit, baseline_value, population_code)
     values (v_tenant, v_snapshot, 'workload', 'Synthetic RSU-wide result', 'Synthetic release evidence',
-    'Synthetic method note', 30, 'workload', 'test-measure', 'percent', 50);
+    'Synthetic method note', 30, 'workload', 'test-measure', 'percent', 50, 'all-staff');
 
   if private.sweep_save_rsu_action_draft(v_other_tenant, v_action, v_snapshot, 'workload',
     'Review workload', v_other_user, 'NGN', 20000, 25, v_review, v_milestones) is distinct from 'unavailable'
@@ -207,6 +220,97 @@ begin
     or (select count(*) from public.sweep_audit_events where tenant_id = v_tenant and actor_id = v_owner
       and resource_id = v_action::text and action = 'RSU_ACTION_DELIVERY_RECORDED') <> 4 then
     raise exception 'Delivery failed to preserve the approved budget, actual spend, and audit trail';
+  end if;
+
+  -- Fix the dates of this synthetic historical action after exercising the actual delivery entry point.
+  update private.sweep_rsu_action_delivery set started_at = timestamptz '2020-02-03 00:10+01',
+    completed_at = timestamptz '2020-03-04 00:10+01' where tenant_id = v_tenant and action_id = v_action;
+  insert into private.sweep_rsu_report_candidates (tenant_id, id, review_revision, campaign_id, notice_version,
+    questionnaire_version, policy_version, body)
+  select v_tenant, sample.snapshot, 1, gen_random_uuid(), 'test-notice', 'test-measure', sample.policy_version,
+    '{"submissionCounts":[{"scope":"rsu","validSubmissions":22}],"metricCounts":[],"metricDistributions":[]}'::jsonb
+  from (values (v_follow_up, 'test-policy'), (v_overlap, 'test-policy'), (v_other_policy, 'test-policy-2')) as sample(snapshot, policy_version);
+  insert into private.sweep_rsu_report_signoffs (tenant_id, snapshot_id, sponsor_id) values
+    (v_tenant, v_follow_up, v_sponsor), (v_tenant, v_overlap, v_sponsor), (v_tenant, v_other_policy, v_sponsor);
+  insert into private.sweep_rsu_release_waves (tenant_id, snapshot_id, opened_on, closed_on, population_version) values
+    (v_tenant, v_snapshot, date '2020-01-01', date '2020-02-03', 'test-staff-policy'),
+    (v_tenant, v_follow_up, date '2020-03-05', date '2020-04-01', 'test-staff-policy'),
+    (v_tenant, v_overlap, date '2020-03-04', date '2020-04-01', 'test-staff-policy'),
+    (v_tenant, v_other_policy, date '2020-03-05', date '2020-04-01', 'test-staff-policy');
+  insert into private.sweep_rsu_released_findings (tenant_id, snapshot_id, finding_code, affected_group,
+    evidence_reference, method_note, valid_submissions, measure_code, measure_version, measure_unit, baseline_value, population_code)
+  select v_tenant, sample.snapshot, sample.finding, 'Synthetic group', 'Synthetic release evidence',
+    'Synthetic method note', 22, 'workload', 'test-measure', 'percent', 40, sample.population
+  from (values (v_follow_up, 'workload', 'all-staff'), (v_follow_up, 'another-finding', 'all-staff'),
+    (v_follow_up, 'staff-subgroup', 'faculty-a'), (v_overlap, 'workload', 'all-staff'),
+    (v_other_policy, 'workload', 'all-staff')) as sample(snapshot, finding, population);
+  insert into private.sweep_rsu_report_release_audience (tenant_id, snapshot_id, user_id) values
+    (v_tenant, v_snapshot, v_privacy), (v_tenant, v_snapshot, v_methods),
+    (v_tenant, v_follow_up, v_methods), (v_tenant, v_overlap, v_methods), (v_tenant, v_other_policy, v_methods);
+
+  perform set_config('request.jwt.claims', jsonb_build_object('sub', v_privacy)::text, true);
+  if private.sweep_decide_rsu_action_follow_up(v_tenant, v_comparison, v_action, v_follow_up, 'workload', 'APPROVE') is distinct from 'unavailable' then
+    raise exception 'A reviewer with access to only the baseline could approve the comparison';
+  end if;
+  insert into private.sweep_rsu_report_release_audience (tenant_id, snapshot_id, user_id)
+    values (v_tenant, v_follow_up, v_privacy);
+
+  perform set_config('request.jwt.claims', jsonb_build_object('sub', v_methods)::text, true);
+  if private.sweep_decide_rsu_action_follow_up(v_tenant, v_comparison, v_action, v_follow_up, 'withheld', 'APPROVE') is distinct from 'pair_unavailable'
+    or private.sweep_decide_rsu_action_follow_up(v_tenant, v_comparison, v_action, v_follow_up, 'staff-subgroup', 'APPROVE') is distinct from 'pair_unavailable'
+    or private.sweep_decide_rsu_action_follow_up(v_tenant, v_comparison, v_action, v_overlap, 'workload', 'APPROVE') is distinct from 'pair_unavailable'
+    or private.sweep_decide_rsu_action_follow_up(v_tenant, v_comparison, v_action, v_other_policy, 'workload', 'APPROVE') is distinct from 'pair_unavailable' then
+    raise exception 'The comparison accepted a missing finding, different population, overlapping window or different report policy';
+  end if;
+  if private.sweep_decide_rsu_action_follow_up(v_tenant, v_comparison, v_action, v_follow_up, 'workload', 'APPROVE') is distinct from 'decided' then
+    raise exception 'The methods reviewer could not approve the exact comparable pair';
+  end if;
+  if private.sweep_decide_rsu_action_follow_up(v_tenant, v_comparison, v_action, v_follow_up, 'workload', 'APPROVE') is distinct from 'already_decided' then
+    raise exception 'The methods approval retry did not resolve to the existing decision';
+  end if;
+  if private.sweep_read_rsu_action_outcome(v_tenant, v_comparison) is not null then
+    raise exception 'A single approval revealed the outcome';
+  end if;
+
+  perform set_config('request.jwt.claims', jsonb_build_object('sub', v_privacy)::text, true);
+  if private.sweep_decide_rsu_action_follow_up(v_tenant, v_comparison, v_action, v_follow_up, 'another-finding', 'APPROVE') is distinct from 'conflict' then
+    raise exception 'A decision about another finding was counted toward the same comparison';
+  end if;
+  if private.sweep_decide_rsu_action_follow_up(v_tenant, v_comparison, v_action, v_follow_up, 'workload', 'APPROVE') is distinct from 'decided' then
+    raise exception 'The privacy lead could not independently approve the fixed pair';
+  end if;
+  if private.sweep_decide_rsu_action_follow_up(v_tenant, v_changes_requested, v_action, v_follow_up, 'workload', 'REQUEST_CHANGES') is distinct from 'decided' then
+    raise exception 'The privacy lead could not request changes on a separate review';
+  end if;
+  perform set_config('request.jwt.claims', jsonb_build_object('sub', v_methods)::text, true);
+  if private.sweep_decide_rsu_action_follow_up(v_tenant, v_changes_requested, v_action, v_follow_up, 'workload', 'APPROVE') is distinct from 'decided'
+    or private.sweep_read_rsu_action_outcome(v_tenant, v_changes_requested) is not null then
+    raise exception 'A request for changes revealed a comparison outcome';
+  end if;
+
+  perform set_config('request.jwt.claims', jsonb_build_object('sub', v_owner)::text, true);
+  if private.sweep_read_rsu_action_outcome(v_tenant, v_comparison) is not null then
+    raise exception 'The owner received the comparison without access to both reports';
+  end if;
+  insert into private.sweep_rsu_report_release_audience (tenant_id, snapshot_id, user_id)
+    values (v_tenant, v_follow_up, v_owner);
+  v_read := private.sweep_read_rsu_action_outcome(v_tenant, v_comparison);
+  if v_read ->> 'comparisonReviewId' is distinct from v_comparison::text
+    or v_read #>> '{baseline,validSubmissions}' is distinct from '30'
+    or v_read #>> '{followUp,validSubmissions}' is distinct from '22'
+    or (v_read ->> 'difference')::numeric is distinct from -10::numeric
+    or v_read ->> 'targetValue' is distinct from '25'
+    or v_read ->> 'unit' is distinct from 'percent'
+    or (select count(*) from public.sweep_audit_events where tenant_id = v_tenant and resource_id = v_comparison::text
+      and action = 'RSU_ACTION_COMPARISON_DECIDED') <> 2
+    or (select count(*) from public.sweep_audit_events where tenant_id = v_tenant and resource_id = v_comparison::text
+      and actor_id = v_owner and action = 'RSU_ACTION_OUTCOME_READ') <> 1 then
+    raise exception 'The authorized reader did not receive the exact approved comparison and two valid bases';
+  end if;
+  delete from private.sweep_rsu_report_release_audience
+    where tenant_id = v_tenant and snapshot_id = v_follow_up and user_id = v_privacy;
+  if private.sweep_read_rsu_action_outcome(v_tenant, v_comparison) is not null then
+    raise exception 'A previous decision stayed eligible after reviewer release access was withdrawn';
   end if;
 
   delete from private.sweep_rsu_report_release_audience
