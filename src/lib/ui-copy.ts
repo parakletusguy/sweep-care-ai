@@ -44,7 +44,13 @@ export const uiTranslations = {
   ],
   "Disclosure decision status is unavailable.": ["L’état de la décision est indisponible.", "El estado de la decisión no está disponible."],
   "Choose an organization": ["Choisir une organisation", "Elige una organización"],
-  "View report review copies": ["Voir les copies de rapports à examiner", "Ver las copias de informes para revisión"],
+  "View reports": ["Voir les rapports", "Ver los informes"],
+  "Released reports": ["Rapports diffusés", "Informes publicados"],
+  "Released RSU report": ["Rapport diffusé de RSU", "Informe publicado de RSU"],
+  "Released on": ["Diffusé le", "Publicado el"],
+  "No released reports are available to you.": ["Aucun rapport diffusé ne vous est accessible.", "No hay informes publicados disponibles para usted."],
+  "This released report is unavailable.": ["Ce rapport diffusé est indisponible.", "Este informe publicado no está disponible."],
+  "Counts refer to valid submissions. Withheld cells have no displayed count.": ["Les nombres correspondent aux réponses valides. Les cellules masquées n’affichent aucun nombre.", "Las cifras corresponden a envíos válidos. Las celdas suprimidas no muestran su cifra."],
   "Recent report review copies": ["Copies récentes de rapports à examiner", "Copias recientes de informes para revisión"],
   "RSU report review": ["Examen du rapport de RSU", "Revisión del informe de RSU"],
   "Return to reports": ["Retour aux rapports", "Volver a los informes"],
@@ -1195,15 +1201,6 @@ export const uiTranslations = {
       "No se pudo enviar. Comprueba tu conexión, consentimiento y disponibilidad del cuestionario.",
     ],
   Reports: ["Rapports", "Informes"],
-  "Reports are not available yet.": [
-    "Les rapports ne sont pas encore disponibles.",
-    "Los informes todavía no están disponibles.",
-  ],
-  "No verified population report is connected to this screen. Sample figures and simulated exports have been removed. Your organization’s individual answers are not displayed here.":
-    [
-      "Aucun rapport de population vérifié n’est connecté à cet écran. Les chiffres d’exemple et exports simulés ont été supprimés. Les réponses individuelles ne sont pas affichées ici.",
-      "No hay ningún informe de población verificado conectado a esta pantalla. Se han eliminado los datos de ejemplo y las exportaciones simuladas. Aquí no se muestran respuestas individuales.",
-    ],
   "Return to my space": ["Retour à mon espace", "Volver a mi espacio"],
 } as const satisfies Record<string, readonly [string, string]>;
 

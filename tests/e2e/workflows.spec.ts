@@ -932,6 +932,7 @@ test("signed-out protected routes and APIs fail closed", async ({ page }) => {
 });
 
 test("only assigned reviewers can open an immutable RSU report snapshot", async ({ browser }) => {
+  test.setTimeout(90_000);
   const organization = randomUUID();
   const snapshot = randomUUID();
   const reportPath = `/reports/rsu/${snapshot}?tenant=${organization}`;
@@ -996,6 +997,7 @@ test("only assigned reviewers can open an immutable RSU report snapshot", async 
   const reviewerContext = await browser.newContext();
   const otherContext = await browser.newContext();
   const sponsorContext = await browser.newContext();
+  const readerContext = await browser.newContext({ viewport: { width: 390, height: 844 } });
   try {
     const reviewer = await reviewerContext.newPage();
     reviewer.setDefaultTimeout(10_000);
@@ -1006,7 +1008,7 @@ test("only assigned reviewers can open an immutable RSU report snapshot", async 
     const organizationSelect = reviewer.getByRole("combobox", { name: "Organization", exact: true });
     await expect(organizationSelect.getByRole("option", { name: "RSU report test organization" })).toHaveAttribute("value", organization);
     await organizationSelect.selectOption(organization);
-    await reviewer.getByRole("button", { name: "View report review copies" }).click();
+    await reviewer.getByRole("button", { name: "View reports" }).click();
     const recent = reviewer.getByRole("region", { name: "Recent report review copies" });
     const reportLink = recent.getByRole("link", { name: /Saved revision 1/ });
     await expect(reportLink).toHaveAttribute("href", reportPath);
@@ -1066,6 +1068,72 @@ test("only assigned reviewers can open an immutable RSU report snapshot", async 
     await expect(sponsorSignoff.getByText("The Vice-Chancellor approved this snapshot for release.")).toBeVisible();
     await expect(sponsorSignoff.getByRole("button", { name: "Record sponsor approval" })).toHaveCount(0);
 
+    const releasePath = `/reports/released/${snapshot}?tenant=${organization}`;
+    const manifestId = randomUUID();
+    const readerId = accounts.PARTICIPANT.id;
+    const reader = await readerContext.newPage();
+    await database.query("insert into public.sweep_memberships(tenant_id,user_id,role) values ($1,$2,'PARTICIPANT')", [organization, readerId]);
+    await reader.goto(releasePath);
+    await expect(reader).toHaveURL(/\/login$/);
+    await signIn(reader, "PARTICIPANT");
+    await reader.goto(releasePath);
+    await expect(reader.getByText("This released report is unavailable.")).toBeVisible();
+
+    await database.query(`insert into private.sweep_rsu_release_manifests
+      (tenant_id,id,snapshot_id,opened_on,closed_on,population_version,expires_at,audience,findings)
+      values ($1,$2,$3,'2020-01-01','2020-02-01','test-staff',now()+interval '1 day',$4,'[]')`,
+      [organization, manifestId, snapshot, { [readerId]: false }]);
+    await database.query("begin");
+    try {
+      for (const role of ["WELLBEING_PROFESSIONAL", "ORG_ADMIN"]) {
+        await database.query("select set_config('request.jwt.claims',$1,true)", [JSON.stringify({ sub: accounts[role].id })]);
+        const decision = await database.query("select private.sweep_decide_rsu_report_distribution($1,$2,'APPROVE') as status", [organization, manifestId]);
+        expect(decision.rows[0].status).toBe("decided");
+      }
+      await database.query("select set_config('request.jwt.claims',$1,true)", [JSON.stringify({ sub: accounts.HR_MANAGER.id })]);
+      const release = await database.query("select private.sweep_publish_rsu_report_distribution($1,$2) as status", [organization, manifestId]);
+      expect(release.rows[0].status).toBe("released");
+      await database.query("commit");
+    } catch (error) {
+      await database.query("rollback");
+      throw error;
+    }
+
+    await reader.goto(`/reports?tenant=${organization}`);
+    const releaseList = reader.getByRole("region", { name: "Released reports" });
+    await expect(releaseList.getByRole("link", { name: /Saved revision 1/ })).toHaveAttribute("href", releasePath);
+    await releaseList.getByRole("link", { name: /Saved revision 1/ }).click();
+    await expect(reader.getByRole("table", { name: "Submission counts" }).getByRole("row", { name: "RSU-wide 75" })).toBeVisible();
+    await expect(reader.getByRole("table", { name: "Response distribution · exposure" }).getByRole("row", { name: "RSU-wide 30 30" })).toBeVisible();
+    await expect(reader.getByRole("table", { name: "Response distribution · exposure" }).getByRole("row", { name: "Faculty · test-faculty Withheld" })).toBeVisible();
+    await expect(reader.getByRole("region", { name: "Disclosure decisions" })).toHaveCount(0);
+    await expect(reader.getByRole("region", { name: "Vice-Chancellor sign-off" })).toHaveCount(0);
+    expect(await reader.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth)).toBe(true);
+    const distributedResponse = await reader.reload();
+    expect(distributedResponse?.headers()["cache-control"]).toContain("no-store");
+
+    await other.goto(`/reports?tenant=${organization}`);
+    await expect(other.getByRole("region", { name: "Released reports" })).toHaveCount(0);
+    await other.goto(releasePath);
+    await expect(other.getByText("This released report is unavailable.")).toBeVisible();
+    await expect(other.getByRole("table")).toHaveCount(0);
+
+    await database.query("begin");
+    try {
+      await database.query("select set_config('request.jwt.claims',$1,true)", [JSON.stringify({ sub: accounts.WELLBEING_PROFESSIONAL.id })]);
+      const withdrawal = await database.query("select private.sweep_withdraw_rsu_report_distribution($1,$2) as status", [organization, snapshot]);
+      expect(withdrawal.rows[0].status).toBe("withdrawn");
+      await database.query("commit");
+    } catch (error) {
+      await database.query("rollback");
+      throw error;
+    }
+    await reader.reload();
+    await expect(reader.getByText("This released report is unavailable.")).toBeVisible();
+    await expect(reader.getByRole("table")).toHaveCount(0);
+    await reader.goto(`/reports?tenant=${organization}`);
+    await expect(releaseList).toHaveCount(0);
+
     await database.query("delete from private.sweep_rsu_report_reviewers where tenant_id = $1", [organization]);
     await reviewer.reload();
     await expect(reviewer.getByText("This report review copy is unavailable.")).toBeVisible();
@@ -1074,7 +1142,7 @@ test("only assigned reviewers can open an immutable RSU report snapshot", async 
     expect(audit.rows.length).toBeGreaterThanOrEqual(2);
     for (const row of audit.rows) expect(row).toEqual({ actor_id: accounts.WELLBEING_PROFESSIONAL.id, details: {} });
   } finally {
-    await Promise.all([reviewerContext.close(), otherContext.close(), sponsorContext.close()]);
+    await Promise.all([reviewerContext.close(), otherContext.close(), sponsorContext.close(), readerContext.close()]);
   }
 });
 

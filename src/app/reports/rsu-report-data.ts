@@ -55,18 +55,20 @@ const distribution = z.object({
   cells: reportCells({ counts: z.array(count).min(2).nullable() }),
 }).strict().refine(({ cells, categoryCodes }) => cells.every((cell) => cell.counts === null || cell.counts.length === categoryCodes.length));
 
-export const reportSnapshot = z.object({
-  status: z.literal("REQUIRES_DISCLOSURE_REVIEW"),
+const aggregateSnapshot = z.object({
   snapshotId: reportId,
   reviewRevision: revision,
   campaignId: reportId,
   noticeVersion: code,
   questionnaireVersion: code,
   policyVersion: code,
-  createdAt: date,
   body: z.object({
     submissionCounts: countCells,
     metricCounts: z.array(z.object({ metricCode: code, cells: countCells }).strict()),
     metricDistributions: z.array(distribution),
   }).strict(),
 }).strict();
+
+export const reportSnapshot = aggregateSnapshot.extend({ status: z.literal("REQUIRES_DISCLOSURE_REVIEW"), createdAt: date });
+export const releasedReport = aggregateSnapshot.extend({ releasedAt: date });
+export const releasedReportIndex = z.array(aggregateSnapshot.pick({ snapshotId: true, reviewRevision: true }).extend({ releasedAt: date }));
