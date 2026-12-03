@@ -24,13 +24,13 @@ declare
   v_read jsonb;
 begin
   if has_function_privilege('anon', v_signature, 'execute')
-    or has_function_privilege('authenticated', v_signature, 'execute')
     or has_function_privilege('service_role', v_signature, 'execute')
     or has_table_privilege('authenticated', 'private.sweep_rsu_action_plans', 'select')
     or has_table_privilege('authenticated', 'private.sweep_rsu_released_findings', 'insert')
     or has_function_privilege('authenticated', 'private.sweep_read_rsu_action_plan(uuid,uuid)', 'execute')
-    or has_function_privilege('authenticated', 'private.sweep_decide_rsu_action_plan(uuid,uuid,text,text)', 'execute')
-    or has_function_privilege('authenticated', 'private.sweep_record_rsu_action_delivery(uuid,uuid,text,integer,text,bigint)', 'execute')
+    or has_function_privilege('anon', 'public.sweep_decide_rsu_action_plan(uuid,uuid,text,text)', 'execute')
+    or has_function_privilege('anon', 'public.sweep_record_rsu_action_delivery(uuid,uuid,text,integer,text,bigint)', 'execute')
+    or has_function_privilege('anon', 'public.sweep_rsu_action_workspace_detail(uuid,uuid)', 'execute')
     or has_function_privilege('authenticated', 'private.sweep_comparable_rsu_action_pair(uuid,uuid,uuid,text)', 'execute')
     or has_function_privilege('authenticated', 'private.sweep_decide_rsu_action_follow_up(uuid,uuid,uuid,uuid,text,text)', 'execute')
     or has_function_privilege('authenticated', 'private.sweep_read_rsu_action_outcome(uuid,uuid)', 'execute') then

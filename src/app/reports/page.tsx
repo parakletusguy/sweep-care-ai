@@ -33,6 +33,9 @@ export default async function ReportsPage({ searchParams }: { searchParams: Prom
           {t("Return to my space")}
         </Link>
       </section>
+      {tenantId.success && (
+        <a className="mt-5 inline-flex min-h-11 items-center text-teal-800 underline" href={`/reports/actions?tenant=${tenantId.data}`}>{t("RSU actions")}</a>
+      )}
       {memberships.length > 1 && (
         <form method="get" className="panel mt-5 max-w-2xl space-y-3">
           <div>

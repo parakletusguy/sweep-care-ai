@@ -1077,3 +1077,107 @@ test("only assigned reviewers can open an immutable RSU report snapshot", async 
     await Promise.all([reviewerContext.close(), otherContext.close(), sponsorContext.close()]);
   }
 });
+
+test("RSU planners, sponsors and owners use the protected action workspace", async ({ browser }) => {
+  test.setTimeout(60_000);
+  const organization = randomUUID();
+  const snapshot = randomUUID();
+  const workspacePath = `/reports/actions?tenant=${organization}`;
+  const draftPath = `/reports/actions/new?tenant=${organization}&snapshot=${snapshot}&finding=workload`;
+  const proposal = "Review workload allocation in monthly planning";
+  const ownerId = accounts.HR_MANAGER.id;
+  const plannerId = accounts.ORG_ADMIN.id;
+  const sponsorId = accounts.WELLBEING_PROFESSIONAL.id;
+
+  await database.query("insert into public.sweep_tenants(id,slug,name,sector) values($1,$2,'Action browser organization','school')", [organization, `action-${run}`]);
+  await database.query("insert into public.sweep_memberships(tenant_id,user_id,role) values($1,$2,'ORG_ADMIN'),($1,$3,'HR_MANAGER'),($1,$4,'WELLBEING_PROFESSIONAL'),($1,$5,'ORG_ADMIN')",
+    [organization, plannerId, ownerId, sponsorId, accounts.PARTICIPANT.id]);
+  await database.query("insert into public.sweep_rsu_pilot_drafts (tenant_id,title) values ($1,'Action fixture')", [organization]);
+  await database.query("insert into public.sweep_rsu_pilot_review_copies (tenant_id,revision,title,description) values ($1,1,'Action fixture','')", [organization]);
+  await database.query(`insert into private.sweep_rsu_report_candidates (tenant_id,id,review_revision,campaign_id,notice_version,questionnaire_version,policy_version,body)
+    values ($1,$2,1,$3,'test-notice','test-questionnaire','test-policy',$4)`, [organization, snapshot, randomUUID(), {
+    submissionCounts: [{ scope: "rsu", validSubmissions: 30 }], metricCounts: [], metricDistributions: [],
+  }]);
+  await database.query("insert into private.sweep_rsu_report_reviewers (tenant_id,user_id,review_role) values ($1,$2,'VICE_CHANCELLOR')", [organization, sponsorId]);
+  await database.query("insert into private.sweep_rsu_report_signoffs (tenant_id,snapshot_id,sponsor_id) values ($1,$2,$3)", [organization, snapshot, sponsorId]);
+  await database.query(`insert into private.sweep_rsu_report_release_audience (tenant_id,snapshot_id,user_id,can_plan_actions)
+    values ($1,$2,$3,true),($1,$2,$4,false),($1,$2,$5,false)`, [organization, snapshot, plannerId, ownerId, sponsorId]);
+
+  const contexts = await Promise.all([browser.newContext({ viewport: { width: 390, height: 844 } }),
+    browser.newContext(), browser.newContext(), browser.newContext()]);
+  const [planner, sponsor, owner, other] = await Promise.all(contexts.map((context) => context.newPage()));
+  try {
+    await signIn(planner, "ORG_ADMIN");
+    await planner.goto(`/reports?tenant=${organization}`);
+    await planner.getByRole("link", { name: "RSU actions" }).click();
+    await expect(planner).toHaveURL(new RegExp(`/reports/actions\\?tenant=${organization}$`));
+    await expect(planner.getByRole("heading", { name: "Released findings" })).toHaveCount(0);
+    await planner.goto(draftPath);
+    await expect(planner.getByText("This released finding is unavailable for action planning.")).toBeVisible();
+
+    await database.query(`insert into private.sweep_rsu_released_findings (tenant_id,snapshot_id,finding_code,affected_group,evidence_reference,
+      method_note,valid_submissions,measure_code,measure_version,measure_unit,baseline_value,population_code)
+      values ($1,$2,'workload','Synthetic RSU-wide result','Synthetic evidence reference','Synthetic method note',30,'workload','test-measure','percent',50,'all-staff')`, [organization, snapshot]);
+    await planner.goto(workspacePath);
+    await planner.getByRole("link", { name: /Plan an action.*Synthetic RSU-wide result/ }).click();
+    await expect(planner.getByText("Synthetic evidence reference")).toBeVisible();
+    await planner.getByLabel("Proposed change").fill(proposal);
+    await planner.getByLabel("Action owner").selectOption(ownerId);
+    await expect(planner.getByLabel("Action owner").getByRole("option", { name: "Test PARTICIPANT" })).toHaveCount(0);
+    await planner.getByLabel("Budget in minor units").fill("20000");
+    await planner.getByLabel(/Target/).fill("45");
+    await planner.getByLabel("Review date").fill("2028-06-01");
+    await planner.getByLabel("Milestone title 1").fill("Agree monthly review");
+    await planner.getByLabel("Due date 1").fill("2028-05-01");
+    await planner.getByRole("button", { name: "Add a milestone" }).click();
+    await planner.getByLabel("Milestone title 2").fill("Check adoption");
+    await planner.getByLabel("Due date 2").fill("2028-05-30");
+    await planner.getByRole("button", { name: "Save action draft" }).click();
+    await expect(planner.getByRole("heading", { name: "Draft", exact: true })).toBeVisible();
+    const actionPath = new URL(planner.url()).pathname + new URL(planner.url()).search;
+    await expect(planner.getByText(proposal)).toBeVisible();
+    await expect(planner.getByRole("button", { name: "Save sponsor decision" })).toHaveCount(0);
+    expect(await planner.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth)).toBe(true);
+    const protectedResponse = await planner.reload();
+    expect(protectedResponse?.headers()["cache-control"]).toContain("no-store");
+
+    await other.goto(actionPath);
+    await expect(other).toHaveURL(/\/login$/);
+    await signIn(other, "PARTICIPANT");
+    await other.goto(actionPath);
+    await expect(other.getByText("This action plan is unavailable.")).toBeVisible();
+    await expect(other.getByText(proposal)).toHaveCount(0);
+
+    await signIn(sponsor, "WELLBEING_PROFESSIONAL");
+    await sponsor.goto(workspacePath);
+    await sponsor.getByRole("link", { name: proposal }).click();
+    await sponsor.getByRole("radio", { name: "Approve action plan" }).check();
+    await sponsor.getByRole("checkbox", { name: "I reviewed this exact action plan." }).check();
+    await sponsor.getByRole("button", { name: "Save sponsor decision" }).click();
+    await expect(sponsor.getByRole("heading", { name: "Approved", exact: true })).toBeVisible();
+    await expect(sponsor.getByRole("button", { name: "Start delivery" })).toHaveCount(0);
+
+    await signIn(owner, "HR_MANAGER");
+    await owner.goto(actionPath);
+    await owner.getByRole("button", { name: "Start delivery" }).click();
+    await expect(owner.getByRole("heading", { name: "In delivery" })).toBeVisible();
+    await expect(owner.getByRole("button", { name: "Complete action" })).toHaveCount(0);
+    await owner.getByLabel(/Completion note.*Agree monthly review/).fill("Review agreed with the team");
+    await owner.getByRole("button", { name: /Record milestone completion.*Agree monthly review/ }).click();
+    await expect(owner.getByText("Review agreed with the team")).toBeVisible();
+    await owner.getByLabel(/Completion note.*Check adoption/).fill("Adoption checked");
+    await owner.getByRole("button", { name: /Record milestone completion.*Check adoption/ }).click();
+    await owner.getByLabel(/Final spend in minor units/).fill("19000");
+    await owner.getByRole("button", { name: "Complete action" }).click();
+    await expect(owner.getByRole("heading", { name: "Completed", exact: true })).toBeVisible();
+    await expect(owner.getByText("NGN 20,000", { exact: true })).toBeVisible();
+    await expect(owner.getByText("NGN 19,000", { exact: true })).toBeVisible();
+
+    await database.query("delete from private.sweep_rsu_report_release_audience where tenant_id=$1 and snapshot_id=$2 and user_id=$3",
+      [organization, snapshot, ownerId]);
+    await owner.reload();
+    await expect(owner.getByText("This action plan is unavailable.")).toBeVisible();
+  } finally {
+    await Promise.all(contexts.map((context) => context.close()));
+  }
+});

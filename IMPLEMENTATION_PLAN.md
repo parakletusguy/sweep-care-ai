@@ -45,7 +45,7 @@ Check an item when its evidence is verified. Items marked **In progress** are un
 - [x] Verify that the assigned owner can start delivery after sponsor approval, record each milestone once and close the action with the final spend. Preserve the original budget and verify that removing report access blocks delivery writes. [Isolated delivery run](https://github.com/parakletusguy/sweep-care-ai/actions/runs/47011047144)
 - [x] Verify the two independent decisions on the exact follow-up pair for a completed action. Withhold the outcome when approval or access is missing and preserve each wave's valid base in the authorized result. [Isolated follow-up run](https://github.com/parakletusguy/sweep-care-ai/actions/runs/47012339343)
 - [ ] Connect the writer to the authorized closed-wave source, configure the approved reviewer assignments and report audience, and verify restricted distribution and retention.
-- [ ] Connect the action workspace to authorized report releases, then verify planning, delivery, and follow-up through the application. Confirm how approved follow-up windows are scheduled. [Action plan design](./docs/RSU_PILOT_PHASE0.md#action-planning-from-a-released-finding)
+- [ ] **In progress** Verify draft creation, sponsor review, and delivery through the private action workspace. Connect the authorized report release and follow-up workflows and confirm how approved follow-up windows are scheduled. [Action plan design](./docs/RSU_PILOT_PHASE0.md#action-planning-from-a-released-finding)
 
 ### Phase 4 · Pilot readiness and release
 
