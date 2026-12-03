@@ -88,6 +88,14 @@ For the rehearsal, use distinct synthetic markers for the test browser, attempt 
 
 Engineering records the candidate behavior, the privacy and security owners decide whether the telemetry controls meet the participant promise, and the sponsor approves the notice for the exact campaign revision. Resolve the evidence for D-01, D-04 and D-10 before opening the shared link.
 
+### Protected Vercel rehearsal
+
+On 3 December 2026, the separate `sweep-rsu-survey-rehearsal` project deployed the standalone probe from commit `8e350eb`. A signed-out request to the ready Preview redirected to Vercel sign-in. Authenticated HTTPS requests returned `200` for `GET` and `HEAD` at `/api/rehearsal`. The page stated that the staff survey was closed. The route used `no-store`, `no-referrer`, `noindex`, `nosniff` and a content security policy that disabled forms. It set no cookie. A synthetic `POST` returned `405` with `Allow: GET, HEAD`, `/api/check-in` returned `404`, and `/robots.txt` disallowed crawling. [Protected preview](https://sweep-rsu-survey-rehearsal-rid8hyote-evanders-projects-83d1e543.vercel.app/api/rehearsal) · [Deployment record](https://vercel.com/evanders-projects-83d1e543/sweep-rsu-survey-rehearsal/CdWbZ2RWvivuf4iM5iADzKBhWYCQ)
+
+Vercel assigned the project's first deployment to production despite the preview flag. A generated alias briefly served the closed, read-only page. Both generated production aliases were detached, and the first deployment's direct URL required Vercel sign-in. A fresh check of the existing staff app's Vercel alias returned `200`. [Existing staff app](https://sweep-care-ai.vercel.app)
+
+The authenticated preview response included a Vercel request identifier. A scoped runtime log search returned zero matching records. After the checks, the temporary Vercel CLI test credential was revoked and project authentication was confirmed still enabled. Effective telemetry, access and retention still need evidence from the complete survey on the proposed participant host. The full rehearsal still requires fresh and signed-in browser checks with synthetic survey submissions and the proposed privacy notice. [Vercel CLI HTTP checks](https://vercel.com/docs/cli/curl)
+
 ## Monitoring and pause procedure
 
 | Signal to rehearse | Who responds | What to check |
