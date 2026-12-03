@@ -46,7 +46,7 @@ Check an item when its evidence is verified. Items marked **In progress** are un
 - [x] Verify the two independent decisions on the exact follow-up pair for a completed action. Withhold the outcome when approval or access is missing and preserve each wave's valid base in the authorized result. [Isolated follow-up run](https://github.com/parakletusguy/sweep-care-ai/actions/runs/47012339343)
 - [x] Verify through Reports that planners draft from a released finding, the Vice-Chancellor decides, and the owner records milestones and spend. Verify denial before release, without audience access, and after access is withdrawn. [Action workspace journey](https://github.com/parakletusguy/sweep-care-ai/actions/runs/47014306452)
 - [ ] Connect the writer to the authorized closed-wave source, configure the approved reviewer assignments and report audience, and verify restricted distribution and retention.
-- [ ] Connect the authorized report release and follow-up review to the action workspace. Verify the approved outcome through the application and confirm how follow-up windows are scheduled. [Action plan design](./docs/RSU_PILOT_PHASE0.md#action-planning-from-a-released-finding)
+- [ ] **In progress** Verify the follow-up review and approved outcome through the action workspace. Connect the authorized report release and confirm how follow-up windows are scheduled. [Action plan design](./docs/RSU_PILOT_PHASE0.md#action-planning-from-a-released-finding)
 
 ### Phase 4 · Pilot readiness and release
 

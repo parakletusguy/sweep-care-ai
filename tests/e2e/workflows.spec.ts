@@ -1079,7 +1079,7 @@ test("only assigned reviewers can open an immutable RSU report snapshot", async 
 });
 
 test("RSU planners, sponsors and owners use the protected action workspace", async ({ browser }) => {
-  test.setTimeout(60_000);
+  test.setTimeout(90_000);
   const organization = randomUUID();
   const snapshot = randomUUID();
   const workspacePath = `/reports/actions?tenant=${organization}`;
@@ -1088,6 +1088,8 @@ test("RSU planners, sponsors and owners use the protected action workspace", asy
   const ownerId = accounts.HR_MANAGER.id;
   const plannerId = accounts.ORG_ADMIN.id;
   const sponsorId = accounts.WELLBEING_PROFESSIONAL.id;
+  const privacyId = accounts.SAFEGUARDING_OFFICER.id;
+  const methodsId = accounts.TRAINER_FACILITATOR.id;
 
   await database.query("insert into public.sweep_tenants(id,slug,name,sector) values($1,$2,'Action browser organization','school')", [organization, `action-${run}`]);
   await database.query("insert into public.sweep_memberships(tenant_id,user_id,role) values($1,$2,'ORG_ADMIN'),($1,$3,'HR_MANAGER'),($1,$4,'WELLBEING_PROFESSIONAL'),($1,$5,'ORG_ADMIN')",
@@ -1104,8 +1106,8 @@ test("RSU planners, sponsors and owners use the protected action workspace", asy
     values ($1,$2,$3,true),($1,$2,$4,false),($1,$2,$5,false)`, [organization, snapshot, plannerId, ownerId, sponsorId]);
 
   const contexts = await Promise.all([browser.newContext({ viewport: { width: 390, height: 844 } }),
-    browser.newContext(), browser.newContext(), browser.newContext()]);
-  const [planner, sponsor, owner, other] = await Promise.all(contexts.map((context) => context.newPage()));
+    browser.newContext(), browser.newContext(), browser.newContext(), browser.newContext(), browser.newContext()]);
+  const [planner, sponsor, owner, other, privacy, methods] = await Promise.all(contexts.map((context) => context.newPage()));
   try {
     await signIn(planner, "ORG_ADMIN");
     await planner.goto(`/reports?tenant=${organization}`);
@@ -1173,9 +1175,67 @@ test("RSU planners, sponsors and owners use the protected action workspace", asy
     await expect(owner.getByText("NGN 20,000", { exact: true })).toBeVisible();
     await expect(owner.getByText("NGN 19,000", { exact: true })).toBeVisible();
 
+    const actionId = new URL(owner.url()).pathname.split("/").at(-1)!;
+    const followUpSnapshot = randomUUID();
+    const followUpPath = `/reports/actions/${actionId}/follow-up?tenant=${organization}`;
+    const exactPairPath = `${followUpPath}&snapshot=${followUpSnapshot}&finding=workload`;
+    // Move this disposable completed action to the dates of the synthetic comparison fixture.
+    await database.query(`update private.sweep_rsu_action_delivery set started_at='2020-02-03 00:10+01', completed_at='2020-03-04 00:10+01'
+      where tenant_id=$1 and action_id=$2`, [organization, actionId]);
+    await database.query(`insert into public.sweep_memberships(tenant_id,user_id,role)
+      values ($1,$2,'WELLBEING_PROFESSIONAL'),($1,$3,'ORG_ADMIN')`, [organization, privacyId, methodsId]);
+    await database.query(`insert into private.sweep_rsu_report_reviewers(tenant_id,user_id,review_role)
+      values ($1,$2,'PRIVACY_LEAD'),($1,$3,'METHODS_REVIEWER')`, [organization, privacyId, methodsId]);
+    await database.query(`insert into private.sweep_rsu_report_candidates(tenant_id,id,review_revision,campaign_id,notice_version,questionnaire_version,policy_version,body)
+      values ($1,$2,1,$3,'test-notice','test-questionnaire','test-policy',$4)`, [organization, followUpSnapshot, randomUUID(), {
+      submissionCounts: [{ scope: "rsu", validSubmissions: 22 }], metricCounts: [], metricDistributions: [],
+    }]);
+    await database.query("insert into private.sweep_rsu_report_signoffs (tenant_id,snapshot_id,sponsor_id) values ($1,$2,$3)", [organization, followUpSnapshot, sponsorId]);
+    await database.query(`insert into private.sweep_rsu_release_waves (tenant_id,snapshot_id,opened_on,closed_on,population_version)
+      values ($1,$2,'2020-01-01','2020-02-03','test-staff'),($1,$3,'2020-03-05','2020-04-01','test-staff')`, [organization, snapshot, followUpSnapshot]);
+    await database.query(`insert into private.sweep_rsu_released_findings (tenant_id,snapshot_id,finding_code,affected_group,evidence_reference,
+      method_note,valid_submissions,measure_code,measure_version,measure_unit,baseline_value,population_code)
+      values ($1,$2,'workload','Synthetic RSU-wide result','Synthetic follow-up reference','Synthetic method note',22,'workload','test-measure','percent',40,'all-staff')`, [organization, followUpSnapshot]);
+    await database.query(`insert into private.sweep_rsu_report_release_audience (tenant_id,snapshot_id,user_id)
+      values ($1,$2,$4),($1,$2,$5),($1,$3,$4),($1,$3,$5),($1,$3,$6)`, [organization, snapshot, followUpSnapshot, privacyId, methodsId, ownerId]);
+
+    await owner.getByRole("link", { name: "Follow-up outcomes" }).click();
+    await expect(owner.getByText("No approved follow-up outcome is available.")).toBeVisible();
+    await owner.goto(exactPairPath);
+    await expect(owner.getByRole("heading", { name: "Comparison for review" })).toHaveCount(0);
+    await other.goto(exactPairPath);
+    await expect(other.getByText("This follow-up outcome is unavailable.")).toBeVisible();
+
+    await Promise.all([signIn(privacy, "SAFEGUARDING_OFFICER"), signIn(methods, "TRAINER_FACILITATOR")]);
+    for (const reviewer of [privacy, methods]) {
+      await reviewer.goto(workspacePath);
+      await reviewer.getByRole("region", { name: "Follow-up reviews" }).getByRole("link", { name: /Synthetic RSU-wide result/ }).click();
+      await reviewer.getByRole("region", { name: "Comparable follow-up findings" }).getByRole("link", { name: /Synthetic RSU-wide result/ }).click();
+      await expect(reviewer.getByRole("region", { name: "Comparison for review" }).getByText("Valid submissions 30")).toBeVisible();
+      await reviewer.getByRole("radio", { name: "Approve this comparison" }).check();
+      await reviewer.getByRole("checkbox", { name: "I reviewed both findings in this comparison." }).check();
+    }
+    await privacy.getByRole("button", { name: "Save follow-up decision" }).click();
+    await expect(privacy.getByRole("region", { name: "Comparison for review" }).getByText("Approved", { exact: true })).toHaveCount(1);
+    await owner.reload();
+    await expect(owner.getByText("No approved follow-up outcome is available.")).toBeVisible();
+    // The methods reviewer opened the pair before the first decision was saved.
+    await methods.getByRole("button", { name: "Save follow-up decision" }).click();
+    await expect(methods.getByRole("region", { name: "Comparison for review" }).getByText("Approved", { exact: true })).toHaveCount(2);
+    await owner.goto(followUpPath);
+    await owner.getByRole("link", { name: /Open outcome for wave closed on/ }).click();
+    const outcome = owner.getByRole("region", { name: "Approved comparison" });
+    await expect(outcome.getByText("Valid submissions 30")).toBeVisible();
+    await expect(outcome.getByText("Valid submissions 22")).toBeVisible();
+    await expect(outcome.getByText("-10 percentage points")).toBeVisible();
+    await database.query("delete from private.sweep_rsu_report_release_audience where tenant_id=$1 and snapshot_id=$2 and user_id=$3",
+      [organization, followUpSnapshot, ownerId]);
+    await owner.reload();
+    await expect(owner.getByText("This follow-up outcome is unavailable.")).toBeVisible();
+
     await database.query("delete from private.sweep_rsu_report_release_audience where tenant_id=$1 and snapshot_id=$2 and user_id=$3",
       [organization, snapshot, ownerId]);
-    await owner.reload();
+    await owner.goto(actionPath);
     await expect(owner.getByText("This action plan is unavailable.")).toBeVisible();
   } finally {
     await Promise.all(contexts.map((context) => context.close()));

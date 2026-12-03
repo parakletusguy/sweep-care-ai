@@ -33,7 +33,8 @@ begin
     or has_function_privilege('anon', 'public.sweep_rsu_action_workspace_detail(uuid,uuid)', 'execute')
     or has_function_privilege('authenticated', 'private.sweep_comparable_rsu_action_pair(uuid,uuid,uuid,text)', 'execute')
     or has_function_privilege('authenticated', 'private.sweep_decide_rsu_action_follow_up(uuid,uuid,uuid,uuid,text,text)', 'execute')
-    or has_function_privilege('authenticated', 'private.sweep_read_rsu_action_outcome(uuid,uuid)', 'execute') then
+    or has_function_privilege('anon', 'public.sweep_read_rsu_action_outcome(uuid,uuid)', 'execute')
+    or has_function_privilege('anon', 'public.sweep_submit_rsu_follow_up_review(uuid,uuid,uuid,text,uuid,boolean,text)', 'execute') then
     raise exception 'Action draft storage or its private transaction is exposed';
   end if;
 

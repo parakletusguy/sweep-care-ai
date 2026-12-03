@@ -4,18 +4,24 @@ import { serverLocale } from "@/lib/server-locale";
 import { tenantName, workspaceContext } from "@/lib/workspace";
 import { reportId } from "../rsu-report-data";
 import { actionStates, actionWorkspace, detailPath, draftPath } from "./action-data";
+import { followUpPath, reviewQueue } from "./follow-up-data";
 
 export const dynamic = "force-dynamic";
 export const metadata: Metadata = { robots: { index: false, follow: false }, referrer: "no-referrer" };
 
 export default async function RsuActionWorkspace({ searchParams }: { searchParams: Promise<{ tenant?: string }> }) {
   const { tenant } = await searchParams;
-  const [{ supabase, memberships, membership }, { t }] = await Promise.all([workspaceContext(tenant), serverLocale()]);
+  const [{ supabase, memberships, membership }, { locale, t }] = await Promise.all([workspaceContext(tenant), serverLocale()]);
   const selected = membership && (tenant || memberships.length === 1) ? membership : null;
   const tenantId = reportId.safeParse(selected?.tenant_id);
-  const reply = tenantId.success ? await supabase.rpc("sweep_list_rsu_action_workspace", { p_tenant: tenantId.data }) : null;
+  const [reply, reviewReply] = tenantId.success ? await Promise.all([
+    supabase.rpc("sweep_list_rsu_action_workspace", { p_tenant: tenantId.data }),
+    supabase.rpc("sweep_list_rsu_follow_up_reviews", { p_tenant: tenantId.data }),
+  ]) : [null, null];
   const workspace = reply && !reply.error ? actionWorkspace.safeParse(reply.data) : null;
+  const reviews = reviewReply && !reviewReply.error ? reviewQueue.safeParse(reviewReply.data) : null;
   const reportsPath = tenantId.success ? `/reports?tenant=${tenantId.data}` : "/reports";
+  const date = new Intl.DateTimeFormat(locale, { dateStyle: "medium", timeZone: "Africa/Lagos" });
 
   return (
     <WorkspaceShell title={t("RSU actions")}>
@@ -32,6 +38,21 @@ export default async function RsuActionWorkspace({ searchParams }: { searchParam
       )}
       {workspace?.success && tenantId.success ? (
         <div className="space-y-5">
+          {reviews?.success && reviews.data.length > 0 && (
+            <section className="panel space-y-3" aria-labelledby="follow-up-queue-title">
+              <h2 id="follow-up-queue-title" className="text-xl font-semibold">{t("Follow-up reviews")}</h2>
+              <ul className="divide-y">
+                {reviews.data.map((item) => (
+                  <li key={item.actionId} className="py-2">
+                    <a className="inline-flex min-h-11 flex-wrap items-center gap-x-2 text-teal-800 underline"
+                      href={followUpPath({ tenant: tenantId.data, action: item.actionId })}>
+                      <span>{item.group} · {item.measure}</span><time dateTime={item.completedAt}>{date.format(new Date(item.completedAt))}</time>
+                    </a>
+                  </li>
+                ))}
+              </ul>
+            </section>
+          )}
           <section className="panel space-y-3" aria-labelledby="action-plans-title">
             <h2 id="action-plans-title" className="text-xl font-semibold">{t("Action plans")}</h2>
             {workspace.data.actions.length === 0 ? <p className="muted">{t("You have no action plans in this organization.")}</p> : (

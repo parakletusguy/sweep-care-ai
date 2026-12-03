@@ -6,6 +6,7 @@ import type { uiText } from "@/lib/ui-copy";
 import { workspaceContext } from "@/lib/workspace";
 import { actionDetail, actionReference, actionStates } from "../action-data";
 import { saveActionDelivery, saveSponsorDecision } from "../actions";
+import { followUpPath } from "../follow-up-data";
 
 export const dynamic = "force-dynamic";
 export const metadata: Metadata = { robots: { index: false, follow: false }, referrer: "no-referrer" };
@@ -68,6 +69,9 @@ export default async function RsuActionPage({ params, searchParams }: {
         <div className="max-w-3xl space-y-5">
           {error && <p className="panel" role="alert">{t(error)}</p>}
           <ActionSummary detail={detail} t={t} locale={locale} />
+          {detail.completedAt && reference.success && (
+            <a className="inline-flex min-h-11 items-center text-teal-800 underline" href={followUpPath(reference.data)}>{t("Follow-up outcomes")}</a>
+          )}
           <section id="sponsor-decision" className="panel space-y-3" aria-labelledby="action-sponsor-title">
             <h2 id="action-sponsor-title" className="text-xl font-semibold">{t("Vice-Chancellor decision")}</h2>
             {detail.plan.sponsorDecision ? (
