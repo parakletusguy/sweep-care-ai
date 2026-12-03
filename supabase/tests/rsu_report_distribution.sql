@@ -23,7 +23,8 @@ declare
   v_visible jsonb := '[{"findingCode":"workload-high","metricCode":"workload","categoryCode":"high","scope":{"scope":"rsu"},
     "groupLabel":"All staff","evidence":"Reviewed workload distribution","methodNote":"High category among valid submissions"}]';
 begin
-  if has_function_privilege('authenticated', 'private.sweep_publish_rsu_report_distribution(uuid,uuid)', 'execute')
+  if has_function_privilege('anon', 'public.sweep_publish_rsu_report_distribution(uuid,uuid)', 'execute')
+    or has_function_privilege('service_role', 'public.sweep_publish_rsu_report_distribution(uuid,uuid)', 'execute')
     or has_function_privilege('anon', 'private.sweep_read_rsu_distributed_report(uuid,uuid)', 'execute')
     or has_table_privilege('authenticated', 'private.sweep_rsu_release_manifests', 'select') then
     raise exception 'Unapproved role has release management or manifest access';

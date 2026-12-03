@@ -261,6 +261,8 @@ The [private distribution transaction](../supabase/migrations/20261203064825_rsu
 
 The [shared audience access view](../supabase/migrations/20261203065630_rsu_release_access_expiry.sql) checks on each request that the report is distributed, has time remaining and has not been withdrawn. The isolated test verified expiry at the exact deadline for the report, action and comparison. It also verified that withdrawal removed the expired grants from private storage. The release workspace, authorized manifest writer and retention deletion evidence remain open. [Verification run](https://github.com/parakletusguy/sweep-care-ai/actions/runs/47054268799)
 
+The [released report viewer](../src/app/reports/released/%5BsnapshotId%5D/page.tsx) appears under Reports for the approved audience. It uses the same table renderer as the review copy, including withheld cells. The browser run verified that sign-off alone does not enable reading, that a signed-in administrator outside the audience cannot open the report, and that withdrawal removes it from Reports and denies direct access. [Browser verification](https://github.com/parakletusguy/sweep-care-ai/actions/runs/47055382473)
+
 Validate the [RSU faculty and department list](./RSU_FACULTY_DEPARTMENT_LIST.md) with the institution, including the handling of administrative departments and nonresponses. Confirm wave comparison rules and the named disclosure reviewers. Keep the separate academic and non-academic release in the disclosure review because combining it with another table can expose small groups.
 
 ### Action planning from a released finding

@@ -1,4 +1,5 @@
 import { z } from "zod";
+import { calendarDate } from "@/lib/validation/calendar-date";
 
 export const reportId = z.string().uuid();
 const code = z.string().regex(/^[a-zA-Z0-9][a-zA-Z0-9_-]{0,127}$/);
@@ -72,3 +73,21 @@ const aggregateSnapshot = z.object({
 export const reportSnapshot = aggregateSnapshot.extend({ status: z.literal("REQUIRES_DISCLOSURE_REVIEW"), createdAt: date });
 export const releasedReport = aggregateSnapshot.extend({ releasedAt: date });
 export const releasedReportIndex = z.array(aggregateSnapshot.pick({ snapshotId: true, reviewRevision: true }).extend({ releasedAt: date }));
+
+export const releaseManifestIndex = z.array(z.object({ id: reportId, expiresAt: date }).strict());
+export const releaseManifest = z.object({
+  manifestId: reportId, snapshotId: reportId, role: z.union([reviewRole, z.literal("VICE_CHANCELLOR")]),
+  openedOn: calendarDate, closedOn: calendarDate, populationVersion: code, expiresAt: date, expired: z.boolean(),
+  releasedAt: date.nullable(), withdrawnAt: date.nullable(), anotherManifestReleased: z.boolean(), configurationValid: z.boolean(),
+  audience: z.array(z.object({ id: z.string(), name: z.string().nullable(), canPlan: z.boolean(), active: z.boolean() }).strict()),
+  findings: z.array(z.object({ code, group: z.string(), evidence: z.string(), method: z.string(), validSubmissions: count,
+    metric: code, category: code, value: z.number().min(0).max(100) }).strict()),
+  decisions: z.array(z.object({ role: reviewRole, decision: reviewDecision, current: z.boolean() }).strict()),
+}).strict();
+
+export const distributionReference = z.object({ tenant: reportId, snapshot: reportId, manifest: reportId }).strict();
+export const distributionCommand = z.object({ confirmed: z.literal("on"), decision: z.enum(["APPROVE", "REQUEST_CHANGES", "PUBLISH", "WITHDRAW"]) });
+
+export function distributionReviewPath(reference: z.infer<typeof distributionReference>) {
+  return `/reports/rsu/${reference.snapshot}/release/${reference.manifest}?tenant=${reference.tenant}`;
+}
