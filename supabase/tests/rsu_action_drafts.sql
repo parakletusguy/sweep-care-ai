@@ -22,7 +22,8 @@ begin
     or has_table_privilege('authenticated', 'private.sweep_rsu_action_plans', 'select')
     or has_table_privilege('authenticated', 'private.sweep_rsu_released_findings', 'insert')
     or has_function_privilege('authenticated', 'private.sweep_read_rsu_action_plan(uuid,uuid)', 'execute')
-    or has_function_privilege('authenticated', 'private.sweep_decide_rsu_action_plan(uuid,uuid,text,text)', 'execute') then
+    or has_function_privilege('authenticated', 'private.sweep_decide_rsu_action_plan(uuid,uuid,text,text)', 'execute')
+    or has_function_privilege('authenticated', 'private.sweep_record_rsu_action_delivery(uuid,uuid,text,integer,text,bigint)', 'execute') then
     raise exception 'Action draft storage or its private transaction is exposed';
   end if;
 
@@ -108,6 +109,10 @@ begin
   if private.sweep_decide_rsu_action_plan(v_tenant, v_action, 'APPROVE', '') is distinct from 'unavailable' then
     raise exception 'The planner could decide a draft without a sponsor assignment';
   end if;
+  perform set_config('request.jwt.claims', jsonb_build_object('sub', v_owner)::text, true);
+  if private.sweep_record_rsu_action_delivery(v_tenant, v_action, 'START') is distinct from 'unavailable' then
+    raise exception 'Delivery started before sponsor approval';
+  end if;
   perform set_config('request.jwt.claims', jsonb_build_object('sub', v_other_user)::text, true);
   if private.sweep_read_rsu_action_plan(v_tenant, v_action) is not null then
     raise exception 'Another organization could read the draft';
@@ -147,6 +152,9 @@ begin
     and resource_id = v_action::text and action = 'RSU_ACTION_SPONSOR_DECISION') <> 1 then
     raise exception 'The sponsor decision was not audited exactly once';
   end if;
+  if private.sweep_record_rsu_action_delivery(v_tenant, v_action, 'START') is distinct from 'unavailable' then
+    raise exception 'The sponsor could deliver a plan assigned to another owner';
+  end if;
 
   perform set_config('request.jwt.claims', jsonb_build_object('sub', v_owner)::text, true);
   v_read := private.sweep_read_rsu_action_plan(v_tenant, v_action);
@@ -156,10 +164,58 @@ begin
     or v_read #>> '{milestones,1,title}' is distinct from 'Review progress' then
     raise exception 'The owner could not reopen the exact draft and its recorded decision';
   end if;
+  if private.sweep_record_rsu_action_delivery(v_tenant, v_action, 'COMPLETE_MILESTONE', 1, 'Meeting held') is distinct from 'not_started' then
+    raise exception 'A milestone was accepted before delivery started';
+  end if;
+  if private.sweep_record_rsu_action_delivery(v_tenant, v_action, 'START') is distinct from 'recorded' then
+    raise exception 'The owner could not start an approved plan';
+  end if;
+  if private.sweep_record_rsu_action_delivery(v_tenant, v_action, 'START') is distinct from 'already_recorded' then
+    raise exception 'A start retry did not return the existing state';
+  end if;
+  if private.sweep_record_rsu_action_delivery(v_tenant, v_action, 'COMPLETE', p_spent_minor_units => 22000) is distinct from 'milestones_pending' then
+    raise exception 'The action completed before milestone delivery';
+  end if;
+  if private.sweep_record_rsu_action_delivery(v_tenant, v_action, 'COMPLETE_MILESTONE', 3, 'Unknown milestone') is distinct from 'milestone_unavailable' then
+    raise exception 'A milestone from outside the saved plan was accepted';
+  end if;
+  if private.sweep_record_rsu_action_delivery(v_tenant, v_action, 'COMPLETE_MILESTONE', 1, 'Meeting held') is distinct from 'recorded' then
+    raise exception 'The first milestone could not be recorded';
+  end if;
+  if private.sweep_record_rsu_action_delivery(v_tenant, v_action, 'COMPLETE_MILESTONE', 1, 'Meeting held') is distinct from 'already_recorded' then
+    raise exception 'An identical milestone retry did not return the saved state';
+  end if;
+  if private.sweep_record_rsu_action_delivery(v_tenant, v_action, 'COMPLETE_MILESTONE', 1, 'Changed note') is distinct from 'conflict' then
+    raise exception 'A retry replaced the milestone note';
+  end if;
+  if private.sweep_record_rsu_action_delivery(v_tenant, v_action, 'COMPLETE_MILESTONE', 2, 'Changes reviewed') is distinct from 'recorded' then
+    raise exception 'The second milestone could not be recorded';
+  end if;
+  if private.sweep_record_rsu_action_delivery(v_tenant, v_action, 'COMPLETE', p_spent_minor_units => 22000) is distinct from 'recorded' then
+    raise exception 'The owner could not complete the delivered action';
+  end if;
+  if private.sweep_record_rsu_action_delivery(v_tenant, v_action, 'COMPLETE', p_spent_minor_units => 22000) is distinct from 'already_recorded' then
+    raise exception 'An identical completion retry did not return the recorded state';
+  end if;
+  if private.sweep_record_rsu_action_delivery(v_tenant, v_action, 'COMPLETE', p_spent_minor_units => 20000) is distinct from 'conflict' then
+    raise exception 'A completion retry changed the recorded spend';
+  end if;
+  if not exists (select 1 from private.sweep_rsu_action_delivery as delivery
+    join private.sweep_rsu_action_plans as plan on plan.tenant_id = delivery.tenant_id and plan.id = delivery.action_id
+    where delivery.tenant_id = v_tenant and delivery.action_id = v_action and delivery.completed_at >= delivery.started_at
+      and plan.budget_currency = 'NGN' and plan.budget_minor_units = 20000 and delivery.spent_minor_units = 22000)
+    or (select count(*) from public.sweep_audit_events where tenant_id = v_tenant and actor_id = v_owner
+      and resource_id = v_action::text and action = 'RSU_ACTION_DELIVERY_RECORDED') <> 4 then
+    raise exception 'Delivery failed to preserve the approved budget, actual spend, and audit trail';
+  end if;
+
   delete from private.sweep_rsu_report_release_audience
     where tenant_id = v_tenant and snapshot_id = v_snapshot and user_id = v_owner;
   if private.sweep_read_rsu_action_plan(v_tenant, v_action) is not null then
     raise exception 'Revoking the release audience still allowed draft reads';
+  end if;
+  if private.sweep_record_rsu_action_delivery(v_tenant, v_action, 'START') is distinct from 'unavailable' then
+    raise exception 'Revoking the release audience still allowed delivery writes';
   end if;
 end;
 $$;
