@@ -342,6 +342,7 @@ test("an administrator can save a pilot draft without publishing a campaign", as
   });
   await expect(noticePreview.getByText("Second draft notice for rehearsal.", { exact: true })).toBeVisible();
   await page.getByRole("link", { name: "Revision 1" }).click();
+  await expect(page).toHaveURL((url) => url.searchParams.get("tenant") === tenant && url.searchParams.get("review") === "1");
   await expect(page.getByRole("heading", { name: "Synthetic RSU staff pilot" })).toBeVisible();
   await expect(readiness.getByRole("heading", { name: "Saved revision 1" })).toBeVisible();
   await expect(readiness.getByText("Saved in this revision", { exact: true })).toHaveCount(3);

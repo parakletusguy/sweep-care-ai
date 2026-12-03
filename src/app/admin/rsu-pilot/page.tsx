@@ -162,14 +162,14 @@ export default async function RsuPilotDraftPage({
                   {copies?.length ? (
                     <nav aria-label={t("Recent review copies")} className="flex flex-wrap gap-2">
                       {copies.map((item) => (
-                        <Link
+                        <a
                           key={item.revision}
                           href={`/admin/rsu-pilot?tenant=${tenantId}&review=${item.revision}`}
                           className="inline-flex min-h-11 items-center rounded border px-3 text-sm text-teal-800 underline"
                           aria-current={reviewCopy?.revision === item.revision ? "page" : undefined}
                         >
                           {t("Revision")} {item.revision}
-                        </Link>
+                        </a>
                       ))}
                     </nav>
                   ) : null}
