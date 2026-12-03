@@ -45,7 +45,7 @@ const env = {
 const connection = new pg.Client({ connectionString: status.DB_URL });
 await connection.connect();
 try {
-  for (const file of ["completion_workflows.sql", "rsu_action_drafts.sql"]) {
+  for (const file of ["completion_workflows.sql", "rsu_action_drafts.sql", "rsu_report_distribution.sql"]) {
     await connection.query(readFileSync(`supabase/tests/${file}`, "utf8"));
   }
   console.log(
