@@ -2,7 +2,10 @@ import { test, expect, type Page, type Response } from "@playwright/test";
 import { createClient } from "@supabase/supabase-js";
 import { Client } from "pg";
 import { randomUUID } from "node:crypto";
+import { createServer } from "node:http";
+import { once } from "node:events";
 import { text } from "node:stream/consumers";
+import rehearsal from "../../apps/rsu-survey-rehearsal/api/rehearsal.js";
 import { validateRsuSurveySubmission } from "../../src/domain/assessment/rsu-survey-submission";
 import { saveRsuWaveReportSnapshot } from "../../src/lib/rsu-pilot/report-snapshot-writer";
 
@@ -746,6 +749,58 @@ test("verified support stays with the selected organization and can be withdrawn
     await Promise.all([
       reviewerContext.close(), administratorContext.close(), participantContext.close(), outsiderContext.close(), guestContext.close(),
     ]);
+  }
+});
+
+test("the standalone survey host serves the rehearsal without staff sessions or submission access", async ({ page, context }) => {
+  const server = createServer(async (incoming, outgoing) => {
+    try {
+      const request = new Request(new URL(incoming.url ?? "/", `http://${incoming.headers.host}`), {
+        method: incoming.method,
+        headers: incoming.headersDistinct as Record<string, string[]>,
+      });
+      const response = rehearsal.fetch(request);
+      outgoing.writeHead(response.status, Object.fromEntries(response.headers));
+      outgoing.end(await response.text());
+    } catch {
+      outgoing.writeHead(500).end();
+    }
+  });
+  server.listen(0, "127.0.0.1");
+  try {
+    await once(server, "listening");
+    const address = server.address();
+    if (!address || typeof address === "string") throw new Error("Unable to start the isolated rehearsal host.");
+    const origin = `http://127.0.0.1:${address.port}`;
+    const rehearsalUrl = `${origin}/api/rehearsal`;
+
+    await signIn(page, "PARTICIPANT");
+    const appCookies = await context.cookies(page.url());
+    expect(appCookies.some((cookie) => /^sb-.+-auth-token(?:\.\d+)?$/.test(cookie.name))).toBe(true);
+    const requests: string[] = [];
+    page.on("request", (request) => requests.push(request.url()));
+    const visit = await page.goto(rehearsalUrl);
+    expect(visit?.status()).toBe(200);
+    expect((await visit!.request().headerValue("cookie")) !== null).toBe(false);
+    expect((await visit!.headerValue("set-cookie")) !== null).toBe(false);
+    expect(await visit!.headerValue("cache-control")).toContain("no-store");
+    expect(await visit!.headerValue("referrer-policy")).toBe("no-referrer");
+    await expect(page.getByRole("heading", { name: "RSU survey hosting rehearsal" })).toBeVisible();
+    await expect(page.getByText(/The staff survey is closed/)).toBeVisible();
+    expect(requests.filter((url) => url !== `${origin}/favicon.ico`)).toEqual([rehearsalUrl]);
+
+    for (const path of ["/login", "/auth/confirm", "/api/check-in"]) {
+      expect((await page.request.get(`${origin}${path}`)).status()).toBe(404);
+    }
+    const submission = await page.request.post(rehearsalUrl, { data: { fixture: "synthetic" } });
+    expect(submission.status()).toBe(405);
+    expect(submission.headers().allow).toBe("GET, HEAD");
+    const head = await page.request.head(rehearsalUrl);
+    expect(head.status()).toBe(200);
+    expect(await head.text()).toBe("");
+  } finally {
+    server.closeAllConnections();
+    await new Promise<void>((resolve) => server.close(() => resolve()));
   }
 });
 

@@ -1,0 +1,6 @@
+{
+  "name": "rsu-survey-rehearsal",
+  "private": true,
+  "type": "module",
+  "engines": { "node": "24.x" }
+}
