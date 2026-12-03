@@ -755,9 +755,13 @@ test("verified support stays with the selected organization and can be withdrawn
 test("the standalone survey host serves the rehearsal without staff sessions or submission access", async ({ page, context }) => {
   const server = createServer(async (incoming, outgoing) => {
     try {
+      const headers = new Headers();
+      for (const [name, values] of Object.entries(incoming.headersDistinct)) {
+        for (const value of values ?? []) headers.append(name, value);
+      }
       const request = new Request(new URL(incoming.url ?? "/", `http://${incoming.headers.host}`), {
         method: incoming.method,
-        headers: incoming.headersDistinct as Record<string, string[]>,
+        headers,
       });
       const response = rehearsal.fetch(request);
       outgoing.writeHead(response.status, Object.fromEntries(response.headers));
