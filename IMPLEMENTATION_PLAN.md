@@ -42,7 +42,7 @@ Check an item when its evidence is verified. Items marked **In progress** are un
 - [x] Verify follow-up comparison rules with synthetic released findings. Check the exact reviewed pair, comparable measures and populations, and each wave's valid submission count. [Action outcome rules](./docs/RSU_PILOT_PHASE0.md#action-planning-from-a-released-finding)
 - [x] Generate a report snapshot from synthetic closed-wave submissions and verify its saved totals, withheld cells, and reviewer-to-sponsor handoff in the browser. [Snapshot journey](https://github.com/parakletusguy/sweep-care-ai/actions/runs/46904778849/attempts/2)
 - [ ] Connect the writer to the authorized closed-wave source, configure the approved reviewer assignments and report audience, and verify restricted distribution and retention.
-- [ ] Persist action plans linked to released findings. Record approvals, track milestones and budgets, and verify comparable follow-up outcomes.
+- [ ] **In progress** Persist action plans linked to released findings. Verify private draft storage, then connect approved access, sponsor decisions, milestone completion, budgets and comparable follow-up outcomes. [Action plan design](./docs/RSU_PILOT_PHASE0.md#action-planning-from-a-released-finding)
 
 ### Phase 4 · Pilot readiness and release
 

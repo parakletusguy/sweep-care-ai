@@ -1,0 +1,109 @@
+-- Exercise the action draft transaction on the isolated migrated stack. Roll back all test data.
+begin;
+
+do $$
+declare
+  v_tenant uuid := gen_random_uuid();
+  v_other_tenant uuid := gen_random_uuid();
+  v_planner uuid := gen_random_uuid();
+  v_owner uuid := gen_random_uuid();
+  v_other_user uuid := gen_random_uuid();
+  v_snapshot uuid := gen_random_uuid();
+  v_action uuid := gen_random_uuid();
+  v_review date := date '2028-06-01';
+  v_milestones jsonb := '[{"title":"Agree changes","dueOn":"2028-05-14"},{"title":"Review progress","dueOn":"2028-05-30"}]';
+  v_signature text := 'private.sweep_save_rsu_action_draft(uuid,uuid,uuid,text,text,uuid,text,bigint,double precision,date,jsonb)';
+begin
+  if has_function_privilege('anon', v_signature, 'execute')
+    or has_function_privilege('authenticated', v_signature, 'execute')
+    or has_function_privilege('service_role', v_signature, 'execute')
+    or has_table_privilege('authenticated', 'private.sweep_rsu_action_plans', 'select')
+    or has_table_privilege('authenticated', 'private.sweep_rsu_released_findings', 'insert') then
+    raise exception 'Action draft storage or its private transaction is exposed';
+  end if;
+
+  insert into auth.users (id, email, email_confirmed_at) values
+    (v_planner, v_planner::text || '@example.invalid', now()),
+    (v_owner, v_owner::text || '@example.invalid', now()),
+    (v_other_user, v_other_user::text || '@example.invalid', now());
+  insert into public.sweep_tenants (id, slug, name, sector) values
+    (v_tenant, 'actions-' || v_tenant, 'Action test organization', 'school'),
+    (v_other_tenant, 'actions-' || v_other_tenant, 'Other test organization', 'school');
+  insert into public.sweep_memberships (tenant_id, user_id, role) values
+    (v_tenant, v_planner, 'ORG_ADMIN'), (v_tenant, v_owner, 'HR_MANAGER'),
+    (v_other_tenant, v_other_user, 'ORG_ADMIN');
+  insert into public.sweep_rsu_pilot_drafts (tenant_id, title) values (v_tenant, 'Synthetic pilot');
+  insert into public.sweep_rsu_pilot_review_copies (tenant_id, revision, title, description)
+    values (v_tenant, 1, 'Synthetic pilot', '');
+  insert into private.sweep_rsu_report_candidates (tenant_id, id, review_revision, campaign_id, notice_version,
+    questionnaire_version, policy_version, body) values (v_tenant, v_snapshot, 1, gen_random_uuid(),
+    'test-notice', 'test-measure', 'test-policy',
+    '{"submissionCounts":[{"scope":"rsu","validSubmissions":30}],"metricCounts":[],"metricDistributions":[]}');
+  insert into private.sweep_rsu_report_signoffs (tenant_id, snapshot_id, sponsor_id)
+    values (v_tenant, v_snapshot, v_planner);
+  insert into private.sweep_rsu_report_release_audience (tenant_id, snapshot_id, user_id, can_plan_actions) values
+    (v_tenant, v_snapshot, v_planner, true), (v_tenant, v_snapshot, v_owner, false);
+
+  perform set_config('request.jwt.claims', jsonb_build_object('sub', v_planner)::text, true);
+  if private.sweep_save_rsu_action_draft(v_tenant, v_action, v_snapshot, 'workload',
+    'Review workload', v_owner, 'NGN', 20000, 25, v_review, v_milestones) is distinct from 'unavailable' then
+    raise exception 'A signed candidate was accepted without an explicit released finding';
+  end if;
+  insert into private.sweep_rsu_released_findings (tenant_id, snapshot_id, finding_code, affected_group,
+    evidence_reference, method_note, valid_submissions, measure_code, measure_version, measure_unit, baseline_value)
+    values (v_tenant, v_snapshot, 'workload', 'Synthetic RSU-wide result', 'Synthetic release evidence',
+    'Synthetic method note', 30, 'workload', 'test-measure', 'percent', 50);
+
+  if private.sweep_save_rsu_action_draft(v_other_tenant, v_action, v_snapshot, 'workload',
+    'Review workload', v_other_user, 'NGN', 20000, 25, v_review, v_milestones) is distinct from 'unavailable'
+    or private.sweep_save_rsu_action_draft(v_tenant, v_action, v_snapshot, 'workload',
+    'Review workload', v_other_user, 'NGN', 20000, 25, v_review, v_milestones) is distinct from 'unavailable' then
+    raise exception 'An action or its owner crossed the organization boundary';
+  end if;
+  perform set_config('request.jwt.claims', jsonb_build_object('sub', v_owner)::text, true);
+  if private.sweep_save_rsu_action_draft(v_tenant, v_action, v_snapshot, 'workload',
+    'Review workload', v_owner, 'NGN', 20000, 25, v_review, v_milestones) is distinct from 'unavailable' then
+    raise exception 'Report access alone granted action planning permission';
+  end if;
+
+  perform set_config('request.jwt.claims', jsonb_build_object('sub', v_planner)::text, true);
+  if private.sweep_save_rsu_action_draft(v_tenant, v_action, v_snapshot, 'workload',
+    'Review workload', v_owner, 'NGN', 20000, 25, date '2028-05-20', v_milestones) is distinct from 'invalid_proposal'
+    or private.sweep_save_rsu_action_draft(v_tenant, v_action, v_snapshot, 'workload',
+    'Review workload', v_owner, 'NGN', 20000, 25, v_review,
+    '[{"title":"Invalid date","dueOn":"2028-02-30"}]') is distinct from 'invalid_proposal' then
+    raise exception 'An invalid milestone was accepted';
+  end if;
+
+  if private.sweep_save_rsu_action_draft(v_tenant, v_action, v_snapshot, 'workload',
+    'Review workload', v_owner, 'NGN', 20000, 25, v_review, v_milestones) is distinct from 'saved' then
+    raise exception 'The eligible draft could not be saved';
+  end if;
+  if private.sweep_save_rsu_action_draft(v_tenant, v_action, v_snapshot, 'workload',
+    'Review workload', v_owner, 'NGN', 20000, 25, v_review, v_milestones) is distinct from 'already_saved' then
+    raise exception 'An identical retry did not return the saved draft status';
+  end if;
+  if private.sweep_save_rsu_action_draft(v_tenant, v_action, v_snapshot, 'workload',
+    'Review workload', v_owner, 'NGN', 20001, 25, v_review, v_milestones) is distinct from 'conflict' then
+    raise exception 'A changed draft did not return a conflict';
+  end if;
+
+  if not exists (select 1 from private.sweep_rsu_action_plans where tenant_id = v_tenant and id = v_action
+    and snapshot_id = v_snapshot and finding_code = 'workload' and budget_minor_units = 20000
+    and target_value = 25 and review_on = v_review and owner_id = v_owner and created_by = v_planner)
+    or (select array_agg(title order by position) from private.sweep_rsu_action_milestones
+      where tenant_id = v_tenant and action_id = v_action) is distinct from array['Agree changes', 'Review progress']
+    or (select count(*) from public.sweep_audit_events where tenant_id = v_tenant and actor_id = v_planner
+      and resource_id = v_action::text and action = 'RSU_ACTION_DRAFT_SAVED') <> 1 then
+    raise exception 'The stored action, milestones, or audit event did not match the approved input';
+  end if;
+
+  update public.sweep_memberships set is_active = false where tenant_id = v_tenant and user_id = v_owner;
+  if private.sweep_save_rsu_action_draft(v_tenant, v_action, v_snapshot, 'workload',
+    'Review workload', v_owner, 'NGN', 20000, 25, v_review, v_milestones) is distinct from 'unavailable' then
+    raise exception 'A retry bypassed the current owner eligibility check';
+  end if;
+end;
+$$;
+
+rollback;

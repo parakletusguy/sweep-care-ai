@@ -45,9 +45,9 @@ const env = {
 const connection = new pg.Client({ connectionString: status.DB_URL });
 await connection.connect();
 try {
-  await connection.query(
-    readFileSync("supabase/tests/completion_workflows.sql", "utf8"),
-  );
+  for (const file of ["completion_workflows.sql", "rsu_action_drafts.sql"]) {
+    await connection.query(readFileSync(`supabase/tests/${file}`, "utf8"));
+  }
   console.log(
     "Transactional multi-user database checks passed on isolated local Supabase.",
   );
