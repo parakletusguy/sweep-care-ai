@@ -22,6 +22,7 @@ Check an item when its evidence is verified. Items marked **In progress** are un
 - [x] Record the WHO-5 scoring and incomplete-response proposal for formal reviewer assessment. [Scoring proposal](./docs/RSU_PILOT_PHASE0.md#who-5-instrument-review-handoff)
 - [x] Record the dedicated survey-only Vercel hostname as the approved candidate for privacy review. [Hosting assessment](./docs/RSU_PILOT_READINESS.md#hosting-metadata-review-for-the-shared-link)
 - [x] Record the approved requirements for the draft participant privacy notice. Keep the exact wording subject to RSU privacy review. [Draft notice requirements](./docs/RSU_PILOT_PHASE0.md#draft-participant-notice-for-rsu-review)
+- [x] Record that the Vice-Chancellor will appoint a named Registry delegate as pilot release operator. The Vice-Chancellor retains approval to open the pilot. [Release record](./docs/RSU_PILOT_READINESS.md#release-record)
 - [ ] **RSU decision** Have Registry verify the faculty and department mapping. Record the exact collection dates and the named institutional reviewers and approver.
 - [ ] **RSU decision** Approve the exact English WHO-5 wording, rights and attribution, scoring and missingness rules, and feedback. Approve the separate workplace stressor questions.
 - [x] Prepare 30 workplace stressor topics for review and verify conditional impact, separate valid submission bases and disclosure for small groups with synthetic data. [Stressor review draft](./docs/RSU_PILOT_PHASE0.md#workplace-stressor-review-draft)
@@ -132,7 +133,7 @@ Check an item when its evidence is verified. Items marked **In progress** are un
 - [x] Run the local automated accessibility and reflow checks at 320 CSS pixels for consent, questions, the required-answer error, private feedback, the verified public directory and the closed survey. [Automated accessibility evidence](./docs/RSU_PILOT_READINESS.md#full-local-supabase-rehearsal)
 - [ ] Confirm the intended survey host and migration inventory, then record authorization for the exact Supabase migration range and provision the scoped intake configuration. [Deployment record](./docs/RSU_PILOT_READINESS.md#verified-v2-production-deployment) · [Hosting review](./docs/RSU_PILOT_READINESS.md#hosting-metadata-review-for-the-shared-link)
 - [ ] Rehearse the complete survey on the intended host with synthetic data. Verify accessibility, privacy and retention, support navigation, reporting, monitoring, and pause and recovery procedures. [Release runbook](./docs/RSU_PILOT_READINESS.md)
-- [ ] **RSU decision** Obtain the signed readiness record and Vice-Chancellor authorization before opening the pilot to staff.
+- [ ] **RSU decision** Record the named Registry delegate and obtain the signed readiness record and Vice-Chancellor authorization before opening the pilot to staff.
 
 ### Later releases
 
