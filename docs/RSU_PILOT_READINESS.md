@@ -9,7 +9,7 @@ For a release candidate, record the candidate commit and migration range, target
 | Who reviews | What they sign off on | Evidence to attach |
 | --- | --- | --- |
 | Institutional sponsor and delegated release operator | Eligible adult staff, collection dates, distribution method, launch authority and publication sequence | Approved campaign configuration, participant preview, named operator and approved distribution instructions. Covers D-02, D-10 and D-12. |
-| Privacy and security owners | Anonymity promise, consent notice, session feedback, identity handoff, retention and permitted text fields | Decision records for D-01, D-04, D-05, D-07, D-10 and D-11. Attach the data flow, tested permissions and hosting telemetry review. |
+| Vice-Chancellor-designated privacy or data protection lead, supported by RSU IT and security | Anonymity promise, consent notice, session feedback, identity handoff, retention and permitted text fields. The privacy lead and methods reviewer review the first report's disclosure rules. | Decision records for D-01, D-04, D-05, D-07, D-10 and D-11. Attach the named reviewer, data flow, tested permissions and RSU IT and security evidence on cookies, provider logs, backups and deletion. |
 | Instrument and methods reviewers | Exact measure and language, scoring, incomplete responses, retry and duplicate assumptions, reporting bases and coverage | Approved instrument and scoring version, comparison rules, disclosure evidence and denominator source or recorded unavailability. Covers D-03, D-06, D-07 and D-08. |
 | Support and safeguarding leads | Public directory entries, service hours, routes and the directory's operating limits | Approval for public display, service contact verification and rehearsal of the available, empty and withdrawn states. Covers D-05 and D-09. |
 | Engineering and operations | Candidate build, migrations, operational signals, pause and recovery | Isolated test results for the candidate, rollout and recovery rehearsal, named operational owner and verified access to the controls. |
@@ -265,7 +265,7 @@ The authenticated Vercel API returned the Hobby plan and zero team drains with n
 
 For the rehearsal, use distinct synthetic markers for the test browser, attempt key and answer payload so each can be traced independently. Exercise consent, decline, successful submission, retry, rejection, server failure and directory navigation from a fresh and a signed-in browser. Inspect where each marker appears and whether staff with normal reporting, admin or support access could connect it to an answer. Keep request IDs, headers, logs and other evidence in the authorized review location. Record only the fields observed, access, retention and decision in the release record.
 
-Engineering records the candidate behavior, the privacy and security owners decide whether the telemetry controls meet the participant promise, and the sponsor approves the notice for the exact campaign revision. Resolve the evidence for D-01, D-04 and D-10 before opening the shared link.
+Engineering records the candidate behavior. RSU IT and security supply evidence on cookies, provider logs, backups and deletion. The Vice-Chancellor-designated privacy or data protection lead assesses whether those controls support the participant notice and reviews the final wording. The sponsor approves the notice for the exact campaign revision. Resolve the evidence for D-01, D-04 and D-10 before opening the shared link.
 
 ### Protected Vercel rehearsal
 
