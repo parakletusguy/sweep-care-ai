@@ -18,6 +18,7 @@ Check an item when its evidence is verified. Items marked **In progress** are un
 - [x] Record the approved adult staff eligibility rule and the primary assignment rule for staff with multiple RSU appointments. [Decision D-02](./docs/RSU_PILOT_PHASE0.md#decision-register)
 - [x] Record the approved organisational unit approach. Staff use their primary assignment, with one Central or non-faculty unit option and a separate academic or non-academic question. [Classification approach](./docs/RSU_FACULTY_DEPARTMENT_LIST.md#approved-organisational-unit-approach)
 - [x] Record the approved 14-day scheduling rule and midpoint reminder. [Decision D-10](./docs/RSU_PILOT_PHASE0.md#decision-register)
+- [x] Record the approved profiles for the Vice-Chancellor to appoint a wellbeing instrument reviewer and a separate survey methods reviewer. [Reviewer profiles](./docs/RSU_PILOT_PHASE0.md#who-5-instrument-review-handoff)
 - [ ] **RSU decision** Have Registry verify the faculty and department mapping. Record the exact collection dates and the named institutional reviewers and approver.
 - [ ] **RSU decision** Approve the exact English WHO-5 wording, rights and attribution, scoring and missingness rules, and feedback. Approve the separate workplace stressor questions.
 - [x] Prepare 30 workplace stressor topics for review and verify conditional impact, separate valid submission bases and disclosure for small groups with synthetic data. [Stressor review draft](./docs/RSU_PILOT_PHASE0.md#workplace-stressor-review-draft)
