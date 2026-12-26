@@ -3,6 +3,8 @@ import type { ReactNode } from "react";
 import { signOut } from "@/app/workspace-actions";
 import { cookies } from "next/headers";
 import { parseLocale, participantCopy } from "@/lib/locale";
+import { climateLibraryPath } from "@/lib/climate-library";
+import { uiText } from "@/lib/ui-copy";
 
 export async function WorkspaceShell({
   children,
@@ -13,8 +15,8 @@ export async function WorkspaceShell({
   title: string;
   supportTenant?: string;
 }) {
-  const t =
-    participantCopy[parseLocale((await cookies()).get("sweep-locale")?.value)];
+  const locale = parseLocale((await cookies()).get("sweep-locale")?.value);
+  const t = participantCopy[locale];
   return (
     <div>
       <header className="border-b bg-white">
@@ -36,6 +38,7 @@ export async function WorkspaceShell({
               {t.supportDirectory}
             </Link>
             <Link href="/trainer">{t.sessions}</Link>
+            <Link href={supportTenant ? climateLibraryPath(supportTenant) : "/resources/climate"} className="inline-flex min-h-11 items-center" prefetch={false}>{uiText(locale)("Climate and environment library")}</Link>
             <form action={signOut}>
               <button className="underline">{t.signOut}</button>
             </form>

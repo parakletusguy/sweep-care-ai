@@ -3,6 +3,7 @@ import Link from "next/link";
 import { redirect } from "next/navigation";
 import { WorkspaceShell } from "@/components/workspace-shell";
 import { serverLocale } from "@/lib/server-locale";
+import { senateWorkspacePath } from "@/lib/senate-pulse";
 import { requireRole, tenantName, workspaceContext } from "@/lib/workspace";
 import { pilotDraftInput, pilotDraftRevisionInput } from "./draft-input";
 import { PilotReviewReadiness } from "./review-readiness";
@@ -83,6 +84,7 @@ export default async function RsuPilotDraftPage({
 
   return (
     <WorkspaceShell title={title}>
+      <Link href={senateWorkspacePath(tenantId)} className="mb-4 inline-flex min-h-11 items-center text-teal-800 underline">{t("Senate Meeting Pulse")}</Link>
       <Link className="mb-4 inline-flex min-h-11 items-center text-teal-800 underline" href={`/admin?tenant=${tenantId}`}>
         {t("Organization workspace")}
       </Link>

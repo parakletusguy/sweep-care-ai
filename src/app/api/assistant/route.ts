@@ -43,6 +43,7 @@ export async function POST(request: Request) {
       "id,title,url,excerpt,tags,query_variants,audience,language_code,jurisdiction_code,approved_at,review_due_on,referral_instructions",
     )
     .eq("tenant_id", body.data.tenantId)
+    .eq("is_active", true)
     .contains("audience", ["PARTICIPANT"])
     .gte("review_due_on", new Date().toISOString().slice(0, 10));
   if (error)

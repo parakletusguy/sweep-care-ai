@@ -1,6 +1,7 @@
 import type { Metadata } from "next";
 import "./globals.css";
 import { serverLocale } from "@/lib/server-locale";
+import { surveyHostSettings } from "@/lib/rsu-pilot/survey-host";
 import { LocaleProvider, LanguageControl } from "@/components/locale-context";
 
 export const metadata: Metadata = {
@@ -54,7 +55,7 @@ export default async function RootLayout({
     <html lang={locale} className="scroll-smooth">
       <body className="min-h-screen bg-slate-50 text-slate-900 antialiased selection:bg-teal-100 selection:text-teal-900">
         <LocaleProvider value={locale}>
-          <LanguageControl />
+          {!surveyHostSettings().surveyOnly && <LanguageControl />}
           {children}
         </LocaleProvider>
       </body>

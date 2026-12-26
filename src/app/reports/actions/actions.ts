@@ -3,12 +3,13 @@
 import { redirect } from "next/navigation";
 import { workspaceContext } from "@/lib/workspace";
 import { reportId } from "../rsu-report-data";
-import { actionReference, deliveryInput, detailPath, draftPath, draftProposal, draftReference, sponsorDecisionInput } from "./action-data";
+import { actionReference, deliveryInput, detailPath, draftPath, draftProposal, draftReference, programmeProposal, sponsorDecisionInput } from "./action-data";
 
-export async function saveActionDraft(reference: unknown, actionId: string, form: FormData) {
+export async function saveActionDraft(reference: unknown, actionId: string, programme: boolean, form: FormData) {
   const parsed = draftReference.safeParse(reference);
   if (!parsed.success || !reportId.safeParse(actionId).success) redirect("/reports/actions");
   const source = parsed.data;
+  const path = draftPath(source, programme);
   const titles = form.getAll("milestoneTitle");
   const dates = form.getAll("milestoneDueOn");
   const input = draftProposal.safeParse({
@@ -18,17 +19,21 @@ export async function saveActionDraft(reference: unknown, actionId: string, form
   });
   const { supabase, membership } = await workspaceContext(source.tenant);
   if (membership?.tenant_id !== source.tenant) redirect("/reports/actions");
-  if (!input.success || titles.length !== dates.length) redirect(`${draftPath(source)}&result=invalid`);
+  const programmeInput = programme ? programmeProposal.safeParse({ option: form.get("option"), partners: form.get("partners"), deliveryPlan: form.get("deliveryPlan") }) : null;
+  if (!input.success || titles.length !== dates.length || programmeInput?.success === false) redirect(`${path}&result=invalid`);
 
   const draft = input.data;
-  const { data, error } = await supabase.rpc("sweep_save_rsu_action_draft", {
+  const parameters = {
     p_tenant: source.tenant, p_action: actionId, p_snapshot: source.snapshot, p_finding: source.finding,
     p_proposed_change: draft.proposedChange, p_owner: draft.owner, p_currency: draft.currency, p_minor_units: draft.amount,
     p_target: draft.target, p_review_on: draft.reviewOn, p_milestones: draft.milestones,
-  });
+  };
+  const { data, error } = programmeInput?.success ? await supabase.rpc("sweep_save_rsu_programme_draft", {
+    ...parameters, p_option: programmeInput.data.option, p_partners: programmeInput.data.partners, p_delivery_plan: programmeInput.data.deliveryPlan,
+  }) : await supabase.rpc("sweep_save_rsu_action_draft", parameters);
   if (!error && (data === "saved" || data === "already_saved")) redirect(detailPath({ tenant: source.tenant, action: actionId }));
   if (!error && data === "conflict") redirect(`${detailPath({ tenant: source.tenant, action: actionId })}&result=conflict`);
-  redirect(`${draftPath(source)}&result=${data === "invalid_proposal" ? "invalid" : "unavailable"}`);
+  redirect(`${path}&result=${data === "invalid_proposal" ? "invalid" : data === "option_unavailable" ? "option-unavailable" : "unavailable"}`);
 }
 
 export async function saveSponsorDecision(reference: unknown, form: FormData) {
@@ -44,7 +49,7 @@ export async function saveSponsorDecision(reference: unknown, form: FormData) {
     p_tenant: tenant, p_action: action, p_decision: input.data.decision, p_note: input.data.note,
   });
   if (!error && (data === "decided" || data === "already_decided")) redirect(`${path}#sponsor-decision`);
-  const result = !error && (data === "conflict" || data === "owner_unavailable") ? data : "unavailable";
+  const result = error?.code === "PPR01" ? "option-unavailable" : !error && (data === "conflict" || data === "owner_unavailable") ? data : "unavailable";
   redirect(`${path}&result=${result}#sponsor-decision`);
 }
 
@@ -66,6 +71,6 @@ export async function saveActionDelivery(reference: unknown, form: FormData) {
     p_spent_minor_units: command.transition === "COMPLETE" ? command.spent : null,
   });
   if (!error && (data === "recorded" || data === "already_recorded")) redirect(`${path}#action-delivery`);
-  const result = !error && (data === "conflict" || data === "milestones_pending") ? data : "unavailable";
+  const result = error?.code === "PPR01" ? "option-unavailable" : !error && (data === "conflict" || data === "milestones_pending") ? data : "unavailable";
   redirect(`${path}&result=${result}#action-delivery`);
 }

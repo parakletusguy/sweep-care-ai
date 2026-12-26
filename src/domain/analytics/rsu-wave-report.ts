@@ -1,4 +1,5 @@
-import { prepareRsuQuestionnaire } from "@/domain/assessment/rsu-survey-submission";
+import { prepareRsuQuestionnaire, type ValidatedRsuSurveySubmission } from "@/domain/assessment/rsu-survey-submission";
+import { prepareRsuSessionFeedback } from "@/domain/scoring/rsu-session-feedback";
 import { prepareRsuWaveDisclosureCandidate, type RsuReportCountPolicy, type RsuWaveObservation } from "./rsu-disclosure-candidate";
 
 type RequiredAnswer = { itemCode: string; anyOf?: readonly string[] };
@@ -6,15 +7,56 @@ type MetricDistribution = {
   itemCode: string;
   categories: readonly { code: string; optionCodes: readonly string[] }[];
 };
+type ScoreDistribution = {
+  code: string;
+  ranges: readonly { minimum: number; maximum: number }[];
+};
 
 export type RsuReportPolicy = RsuReportCountPolicy & {
   version: string;
   metrics: readonly { code: string; allOf: readonly RequiredAnswer[]; distribution?: MetricDistribution }[];
-  classificationItems?: { faculty?: string; department?: string; staffCategory?: string };
+  scoreDistribution?: ScoreDistribution;
+  classificationItems?: {
+    faculty?: string; department?: string; staffCategory?: string;
+    departmentByFaculty?: readonly { facultyCode: string; itemCode: string }[];
+  };
 };
 
-export type RsuReportWave = { campaignId: string; state: string; questionnaire: unknown };
+export type RsuReportWave = { campaignId: string; state: string; questionnaire: unknown; scoreConfiguration?: unknown };
 export type RsuReportSubmission = { campaignId: string; submission: unknown };
+
+function sameOptions(optionCodes: readonly string[], expected: readonly string[]) {
+  return optionCodes.length === expected.length && expected.every((code) => optionCodes.includes(code));
+}
+
+function prepareScoreDistribution(policy: ScoreDistribution, configuration: unknown,
+  questionnaire: NonNullable<ReturnType<typeof prepareRsuQuestionnaire>>) {
+  const scoring = prepareRsuSessionFeedback(configuration, questionnaire);
+  if (!scoring) throw new Error("The report score requires the locked scoring configuration.");
+  if (policy.ranges.length < 2) throw new Error("A score distribution requires at least two reviewed ranges.");
+
+  let nextMinimum = scoring.minimum;
+  const ranges = policy.ranges.map(({ minimum, maximum }) => {
+    if (minimum !== nextMinimum || !Number.isSafeInteger(maximum) || maximum < minimum || maximum > scoring.maximum) {
+      throw new Error("Report score ranges must partition the locked score scale in order.");
+    }
+    nextMinimum = maximum + 1;
+    return { maximum, categoryCode: `score-${minimum}-to-${maximum}` };
+  });
+  if (nextMinimum !== scoring.maximum + 1) throw new Error("Report score ranges must cover the locked score scale.");
+
+  return {
+    metricCode: policy.code,
+    categoryCodes: ranges.map(({ categoryCode }) => categoryCode),
+    categoryFor(submission: ValidatedRsuSurveySubmission) {
+      const score = scoring.calculate(submission)?.score;
+      if (score == null) return null;
+      const category = ranges.find(({ maximum }) => score <= maximum);
+      if (!category) throw new Error("A valid score has no reviewed report range.");
+      return category.categoryCode;
+    },
+  };
+}
 
 /** Prepare counts from one closed campaign's accepted records and locked questionnaire. */
 export function prepareRsuWaveReportCandidate(
@@ -80,14 +122,37 @@ export function prepareRsuWaveReportCandidate(
     }
   }
 
-  const { faculty, department, staffCategory: staffCategoryItem } = policy.classificationItems ?? {};
-  const classificationItems = [faculty, department, staffCategoryItem].filter((item) => item !== undefined);
+  if (policy.scoreDistribution && (!policy.scoreDistribution.code || metricCodes.has(policy.scoreDistribution.code))) {
+    throw new Error("Invalid report score metric code.");
+  }
+  const scoreDistribution = policy.scoreDistribution
+    ? prepareScoreDistribution(policy.scoreDistribution, wave.scoreConfiguration, questionnaire) : null;
+  if (scoreDistribution) metricCodes.add(scoreDistribution.metricCode);
+
+  const { faculty, department, departmentByFaculty, staffCategory: staffCategoryItem } = policy.classificationItems ?? {};
+  const branches = departmentByFaculty ?? [];
+  const branchByFaculty = new Map(branches.map(({ facultyCode, itemCode }) => [facultyCode, itemCode]));
+  const classificationItems = [faculty, department, staffCategoryItem, ...branches.map(({ itemCode }) => itemCode)]
+    .filter((item) => item !== undefined);
   if (
-    (department !== undefined && faculty === undefined) ||
+    ((department !== undefined || departmentByFaculty !== undefined) && faculty === undefined) ||
+    (department !== undefined && departmentByFaculty !== undefined) ||
     new Set(classificationItems).size !== classificationItems.length ||
     classificationItems.some((item) => itemsByCode.get(item)?.maxSelections !== 1)
   ) {
     throw new Error("The report classification does not match the locked questionnaire.");
+  }
+  if (departmentByFaculty !== undefined) {
+    const facultyItem = faculty === undefined ? undefined : itemsByCode.get(faculty);
+    const expectedBranches = policy.faculties.filter(({ departmentCodes }) => departmentCodes.length > 0);
+    if (!facultyItem || facultyItem.when || !sameOptions(facultyItem.optionCodes, policy.faculties.map(({ code }) => code))
+      || branchByFaculty.size !== branches.length || branches.length !== expectedBranches.length
+      || expectedBranches.some(({ code, departmentCodes }) => {
+        const itemCode = branchByFaculty.get(code);
+        const item = itemCode === undefined ? undefined : itemsByCode.get(itemCode);
+        return !item?.when || item.when.itemCode !== faculty || !sameOptions(item.when.anyOf, [code])
+          || !sameOptions(item.optionCodes, departmentCodes);
+      })) throw new Error("The department branches do not match the locked questionnaire and reporting policy.");
   }
 
   const observations = records.map<RsuWaveObservation>(({ campaignId, submission }) => {
@@ -123,12 +188,21 @@ export function prepareRsuWaveReportCandidate(
         metricCategories.push({ metricCode: metric.code, categoryCode });
       }
     }
+    if (scoreDistribution) {
+      const categoryCode = scoreDistribution.categoryFor(result.submission);
+      if (categoryCode !== null) {
+        validMetricCodes.push(scoreDistribution.metricCode);
+        metricCategories.push({ metricCode: scoreDistribution.metricCode, categoryCode });
+      }
+    }
 
+    const facultyCode = faculty === undefined ? undefined : selections.get(faculty)?.[0];
+    const departmentItem = (facultyCode === undefined ? undefined : branchByFaculty.get(facultyCode)) ?? department;
     return {
       validMetricCodes,
       metricCategories,
-      facultyCode: faculty === undefined ? undefined : selections.get(faculty)?.[0],
-      departmentCode: department === undefined ? undefined : selections.get(department)?.[0],
+      facultyCode,
+      departmentCode: departmentItem === undefined ? undefined : selections.get(departmentItem)?.[0],
       staffCategory,
     };
   });
@@ -137,7 +211,10 @@ export function prepareRsuWaveReportCandidate(
     minimumValidSubmissions: policy.minimumValidSubmissions,
     faculties: policy.faculties,
     metricCodes: [...metricCodes],
-    distributions: Array.from(distributions, ([metricCode, distribution]) => ({ metricCode, categoryCodes: distribution.categoryCodes })),
+    distributions: [
+      ...Array.from(distributions, ([metricCode, distribution]) => ({ metricCode, categoryCodes: distribution.categoryCodes })),
+      ...(scoreDistribution ? [{ metricCode: scoreDistribution.metricCode, categoryCodes: scoreDistribution.categoryCodes }] : []),
+    ],
   });
   return {
     ...counts,

@@ -1,0 +1,19 @@
+# Application source for CLI deployments of the main Vercel project.
+/*
+!src
+!public
+!package.json
+!package-lock.json
+!next-env.d.ts
+!next.config.*
+!postcss.config.*
+!tailwind.config.*
+!tsconfig.json
+!vercel.json
+!.vercelignore
+
+# Keep credentials and review attachments out of the allowed directories too.
+**/.env*
+**/*.key
+**/*.pem
+**/*.docx

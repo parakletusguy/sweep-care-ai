@@ -1,4 +1,6 @@
 import { describe, expect, it, vi } from "vitest";
+import { prepareRsuHostQuestionnaire } from "@/domain/assessment/rsu-host-questionnaire";
+import { prepareRsuSessionFeedback } from "@/domain/scoring/rsu-session-feedback";
 import { acceptRsuSurveyRequest, type RsuIntakeWrite } from "@/lib/rsu-pilot/survey-intake";
 import { protectRsuRetryReceipt } from "@/lib/rsu-pilot/retry-receipt";
 
@@ -33,6 +35,16 @@ function fixtures() {
 }
 
 describe("RSU survey intake boundary", () => {
+  it("uses the same ordered questionnaire for the preview and intake presentation", () => {
+    const options = [{ code: "yes", label: "Yes" }, { code: "no", label: "No" }];
+    const item = { code: "item", prompt: "Synthetic question", options };
+    const input = { definition: campaign.definition, presentation: { language: "en", items: [item] } };
+    expect(prepareRsuHostQuestionnaire(input)?.items[0]).toMatchObject(item);
+    expect(prepareRsuHostQuestionnaire({ ...input, presentation: {
+      ...input.presentation, items: [{ ...item, options: [...options].reverse() }],
+    } })).toBeNull();
+  });
+
   it("passes only the resolved campaign, retry key and canonical submission to the write operation", async () => {
     const intake = fixtures();
     intake.maxBodyBytes = new TextEncoder().encode(encoded).byteLength;
@@ -122,6 +134,45 @@ describe("RSU survey intake boundary", () => {
     }
     expect(intake.writeSubmission).toHaveBeenCalledTimes(2);
     expect(intake.writeSubmission.mock.calls[0]).toEqual(intake.writeSubmission.mock.calls[1]);
+  });
+
+  it("returns the same reviewed feedback for an accepted response and its replay without passing feedback to storage", async () => {
+    const intake = fixtures();
+    const reviewed = { ...campaign, definition: { ...campaign.definition, items: [
+      { ...campaign.definition.items[0], allowedNonAnswers: ["prefer_not_to_answer" as const] },
+      { code: "workload", optionCodes: ["low", "high"], maxSelections: 1, required: false, allowedNonAnswers: [] },
+    ] } };
+    const config = {
+      method: "complete-sum-v1", measure: "Synthetic activity measure", multiplier: 4,
+      items: [{ code: "item", options: [{ code: "yes", points: 0 }, { code: "no", points: 5 }] }],
+      interpretation: "Synthetic interpretation", nextStep: "Synthetic next step",
+    };
+    intake.loadOpenCampaign.mockResolvedValue({ ...reviewed, sessionFeedback: prepareRsuSessionFeedback(config, reviewed.definition)?.calculate });
+    const withWorkload = { ...payload, answers: [...answers, { itemCode: "workload", response: { status: "answered", optionCodes: ["high"] } }] };
+    const complete = { measure: config.measure, answered: 1, total: 1, score: 0, maximum: 20,
+      interpretation: config.interpretation, nextStep: config.nextStep };
+    for (const outcome of ["accepted", "replayed"] as const) {
+      intake.writeSubmission.mockResolvedValueOnce(outcome);
+      const reply = await acceptRsuSurveyRequest(post(JSON.stringify(withWorkload)), reference, intake);
+      expect(reply.headers.get("cache-control")).toBe("private, no-store, max-age=0");
+      expect(await reply.json()).toEqual({ accepted: true, feedback: complete });
+    }
+    expect(intake.writeSubmission).toHaveBeenLastCalledWith({
+      campaignId: campaign.id, attemptKey, submission: { ...submission, answers: withWorkload.answers },
+    });
+
+    const declined = { ...payload, answers: [{ itemCode: "item", response: { status: "prefer_not_to_answer" } }] };
+    expect(await (await acceptRsuSurveyRequest(post(JSON.stringify(declined)), reference, intake)).json()).toEqual({
+      accepted: true, feedback: { ...complete, answered: 0, score: null, interpretation: null },
+    });
+
+    intake.writeSubmission.mockResolvedValueOnce("attempt_conflict");
+    expect(await (await acceptRsuSurveyRequest(post(), reference, intake)).json()).toEqual({ error: "attempt_conflict" });
+
+    const invalidConfig = { ...config, items: [{ ...config.items[0], options: [{ code: "yes", points: 0 }, { code: "other", points: 5 }] }] };
+    expect(prepareRsuSessionFeedback(invalidConfig, reviewed.definition)).toBeNull();
+    intake.loadOpenCampaign.mockResolvedValue({ ...reviewed, sessionFeedback: prepareRsuSessionFeedback(invalidConfig, reviewed.definition)?.calculate });
+    expect(await (await acceptRsuSurveyRequest(post(), reference, intake)).json()).toEqual({ accepted: true });
   });
 
   it.each([

@@ -6,8 +6,8 @@ import type { uiText } from "@/lib/ui-copy";
 import { workspaceContext } from "@/lib/workspace";
 import { reportId } from "../../../rsu-report-data";
 import { actionReference } from "../../action-data";
-import { saveFollowUpDecision } from "../../follow-up-actions";
-import { followUpPath, followUpWorkspace, outcomeResult, pairSelection } from "../../follow-up-data";
+import { decideFollowUpWindow, saveFollowUpDecision, saveFollowUpWindow } from "../../follow-up-actions";
+import { followUpPath, followUpWindow, followUpWorkspace, outcomeResult, pairSelection } from "../../follow-up-data";
 
 export const dynamic = "force-dynamic";
 export const metadata: Metadata = { robots: { index: false, follow: false }, referrer: "no-referrer" };
@@ -16,18 +16,51 @@ type Review = NonNullable<z.infer<typeof followUpWorkspace>["review"]>;
 type Translator = ReturnType<typeof uiText>;
 const roles = { PRIVACY_LEAD: "Privacy lead", METHODS_REVIEWER: "Methods reviewer" } as const;
 
+function WaveMeasure({ title, wave, unit, t, number }: {
+  title: string; wave: Review["preview"]["baseline"]; unit: string; t: Translator; number: Intl.NumberFormat;
+}) {
+  const counts = wave.submissionContext;
+  return (
+    <div>
+      <dt className="font-medium">{title}</dt>
+      <dd>{number.format(wave.value)} {unit}</dd>
+      <dd>{t("Valid submissions")} {number.format(wave.validSubmissions)}</dd>
+      {counts ? <>
+        <dd>{t("Submissions in this group")} {number.format(counts.submissions)}</dd>
+        <dd>{t("Submissions outside the valid base")} {number.format(counts.outsideValidBase)}</dd>
+      </> : <dd className="muted">{t("Submission total and missingness are withheld or unavailable.")}</dd>}
+    </div>
+  );
+}
+
 function Outcome({ value, t, locale }: { value: Review["preview"]; t: Translator; locale: string }) {
   const number = new Intl.NumberFormat(locale, { maximumFractionDigits: 6 });
+  const signedCount = new Intl.NumberFormat(locale, { signDisplay: "exceptZero" });
+  const date = new Intl.DateTimeFormat(locale, { dateStyle: "medium", timeZone: "Africa/Lagos" });
   const differenceUnit = value.unit === "percent" ? t("percentage points") : value.unit;
+  const baselineCounts = value.baseline.submissionContext;
+  const followUpCounts = value.followUp.submissionContext;
   return (
     <div className="space-y-3">
       <p className="font-medium break-words">{value.measureCode} · {value.measureVersion}</p>
       <dl className="grid gap-3 sm:grid-cols-2">
-        <div><dt className="font-medium">{t("Baseline")}</dt><dd>{number.format(value.baseline.value)} {value.unit}</dd><dd>{t("Valid submissions")} {number.format(value.baseline.validSubmissions)}</dd></div>
-        <div><dt className="font-medium">{t("Follow-up")}</dt><dd>{number.format(value.followUp.value)} {value.unit}</dd><dd>{t("Valid submissions")} {number.format(value.followUp.validSubmissions)}</dd></div>
+        <WaveMeasure title={t("Baseline")} wave={value.baseline} unit={value.unit} t={t} number={number} />
+        <WaveMeasure title={t("Follow-up")} wave={value.followUp} unit={value.unit} t={t} number={number} />
         <div><dt className="font-medium">{t("Observed change")}</dt><dd>{number.format(value.difference)} {differenceUnit}</dd></div>
         <div><dt className="font-medium">{t("Target")}</dt><dd>{number.format(value.targetValue)} {value.unit}</dd></div>
+        <div><dt className="font-medium">{t("Change in submission volume")}</dt>
+          <dd>{baselineCounts && followUpCounts ? signedCount.format(followUpCounts.submissions - baselineCounts.submissions)
+            : t("Withheld or unavailable")}</dd></div>
+        <div><dt className="font-medium">{t("Unique staff coverage")}</dt><dd>{t("No approved denominator or method")}</dd></div>
+        {value.delivery && <div className="sm:col-span-2">
+          <dt className="font-medium">{t("Delivered action")}</dt>
+          <dd>{t("Completed on")} <time dateTime={value.delivery.completedOn}>
+            {date.format(new Date(`${value.delivery.completedOn}T12:00:00Z`))}</time></dd>
+          <dd>{t("Recorded milestone completions")} {number.format(value.delivery.recordedMilestones)}</dd>
+        </div>}
       </dl>
+      <p className="muted">{t("The waves use the same eligibility definition. A change in eligibility requires separate reporting.")}</p>
+      <p className="muted">{t("Submission counts can include repeat attempts. A submission outside the valid base may be incomplete or ineligible for this measure.")}</p>
       <p className="muted">{t(value.interpretation)}</p>
     </div>
   );
@@ -67,23 +100,66 @@ function ReviewPair({ review, role, save, t, locale }: {
   );
 }
 
+function CollectionWindow({ schedule, reference, date, result, t }: {
+  schedule: z.infer<typeof followUpWindow>; reference: z.infer<typeof actionReference>;
+  date: Intl.DateTimeFormat; result?: string; t: Translator;
+}) {
+  const { window, canPropose, canDecide, earliestOpening } = schedule;
+  const status = !window ? "No follow-up dates have been proposed." : window.ended ? "This proposed window has ended."
+    : window.decision === "APPROVE" && window.currentDecision ? "Follow-up dates approved."
+      : window.decision === "REQUEST_CHANGES" ? "Changes requested"
+        : window.decision ? "The previous approval needs a current decision." : "Awaiting decision";
+  const error = result === "invalid_window" ? "Choose an opening date after action completion and a closing date after opening."
+    : result === "conflict" ? "The follow-up window changed. Review the latest dates." : "The update could not be saved. Check your access and try again.";
+  return (
+    <section id="follow-up-window" className="panel space-y-3" aria-labelledby="follow-up-window-title">
+      <h2 id="follow-up-window-title" className="text-xl font-semibold">{t("Follow-up survey dates")}</h2>
+      <p role="status">{t(status)}</p>
+      {window && <dl className="grid gap-3 sm:grid-cols-2">
+        <div><dt className="font-medium">{t("Proposed opening date")}</dt>
+          <dd><time dateTime={window.opensOn}>{date.format(new Date(`${window.opensOn}T12:00:00Z`))}</time></dd></div>
+        <div><dt className="font-medium">{t("Proposed closing date")}</dt>
+          <dd><time dateTime={window.closesOn}>{date.format(new Date(`${window.closesOn}T12:00:00Z`))}</time></dd></div>
+      </dl>}
+      {result && <p role="alert">{t(error)}</p>}
+      {canPropose && <form action={saveFollowUpWindow.bind(null, reference, window?.revision ?? 0)} className="space-y-3 border-t pt-3">
+        <div className="grid gap-3 sm:grid-cols-2">
+          <label className="block">{t("Proposed opening date")}
+            <input type="date" className="field" name="opensOn" min={earliestOpening} max="9999-12-30" required /></label>
+          <label className="block">{t("Proposed closing date")}
+            <input type="date" className="field" name="closesOn" min={earliestOpening} max="9999-12-31" required /></label>
+        </div>
+        <button className="button">{t("Propose follow-up dates")}</button>
+      </form>}
+      {canDecide && window && <form action={decideFollowUpWindow.bind(null, reference, window.revision)} className="flex flex-wrap gap-3 border-t pt-3">
+        <button className="button" name="decision" value="APPROVE">{t("Approve follow-up dates")}</button>
+        <button className="min-h-11 rounded-lg border border-teal-800 px-4 text-sm font-semibold text-teal-900 hover:bg-teal-50" name="decision" value="REQUEST_CHANGES">
+          {t("Request changes")}
+        </button>
+      </form>}
+    </section>
+  );
+}
+
 export default async function RsuFollowUpPage({ params, searchParams }: {
   params: Promise<{ actionId: string }>;
-  searchParams: Promise<{ tenant?: string; snapshot?: string; finding?: string; review?: string; result?: string }>;
+  searchParams: Promise<{ tenant?: string; snapshot?: string; finding?: string; review?: string; result?: string; windowResult?: string }>;
 }) {
-  const [{ actionId }, { tenant, snapshot, finding, review, result }] = await Promise.all([params, searchParams]);
+  const [{ actionId }, { tenant, snapshot, finding, review, result, windowResult }] = await Promise.all([params, searchParams]);
   const reference = actionReference.safeParse({ tenant, action: actionId });
   const pair = pairSelection.safeParse({ snapshot, finding });
   const outcomeId = reportId.safeParse(review);
   const [{ supabase, membership }, { locale, t }] = await Promise.all([workspaceContext(tenant), serverLocale()]);
-  const [workspaceReply, outcomeReply] = reference.success && reference.data.tenant === membership?.tenant_id ? await Promise.all([
+  const [workspaceReply, outcomeReply, scheduleReply] = reference.success && reference.data.tenant === membership?.tenant_id ? await Promise.all([
     supabase.rpc("sweep_read_rsu_follow_up_workspace", { p_tenant: reference.data.tenant, p_action: actionId,
       p_snapshot: pair.success ? pair.data.snapshot : null, p_finding: pair.success ? pair.data.finding : null }),
     outcomeId.success ? supabase.rpc("sweep_read_rsu_action_outcome", { p_tenant: reference.data.tenant, p_comparison: outcomeId.data }) : null,
-  ]) : [null, null];
+    supabase.rpc("sweep_read_rsu_follow_up_window", { p_tenant: reference.data.tenant, p_action: actionId }),
+  ]) : [null, null, null];
   const workspace = workspaceReply && !workspaceReply.error ? followUpWorkspace.safeParse(workspaceReply.data) : null;
   const parsedOutcome = outcomeReply && !outcomeReply.error ? outcomeResult.safeParse(outcomeReply.data) : null;
   const outcome = parsedOutcome?.success && parsedOutcome.data.actionId === actionId ? parsedOutcome.data : null;
+  const schedule = followUpWindow.safeParse(scheduleReply?.data);
   const actionsPath = reference.success ? `/reports/actions?tenant=${reference.data.tenant}` : "/reports/actions";
   const date = new Intl.DateTimeFormat(locale, { dateStyle: "medium", timeZone: "Africa/Lagos" });
 
@@ -92,6 +168,7 @@ export default async function RsuFollowUpPage({ params, searchParams }: {
       <a className="mb-4 inline-flex min-h-11 items-center text-teal-800 underline" href={actionsPath}>{t("Return to actions")}</a>
       {workspace?.success && reference.success ? (
         <div className="max-w-3xl space-y-5">
+          {schedule.success && <CollectionWindow schedule={schedule.data} reference={reference.data} date={date} result={windowResult} t={t} />}
           <section className="panel space-y-3" aria-labelledby="approved-comparison-heading">
             <h2 id="approved-comparison-heading" className="text-xl font-semibold">{t("Approved follow-up outcomes")}</h2>
             {workspace.data.approved.length ? <ul className="divide-y">

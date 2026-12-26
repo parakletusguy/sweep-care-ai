@@ -63,6 +63,7 @@ export default async function AdminPage({
     throw new Error("Unable to load organization records.");
   return (
     <WorkspaceShell title={tenantName(membership.sweep_tenants)}>
+      <Link href={`/wellbeing-check?tenant=${tenant}`} className="button mb-5">{t("Run a Wellbeing Check")}</Link>
       <p className="panel mb-5">
         <Link className="font-semibold text-teal-800 underline" href={`/admin/support-directory?tenant=${tenant}`}>{t("Review the organization support directory")}</Link>
       </p>

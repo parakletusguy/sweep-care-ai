@@ -1,12 +1,14 @@
 import type { Metadata } from "next";
 import type { z } from "zod";
 import { WorkspaceShell } from "@/components/workspace-shell";
+import { RelatedClimateResources } from "@/components/related-climate-resources";
 import { serverLocale } from "@/lib/server-locale";
 import type { uiText } from "@/lib/ui-copy";
 import { workspaceContext } from "@/lib/workspace";
 import { actionDetail, actionReference, actionStates } from "../action-data";
 import { saveActionDelivery, saveSponsorDecision } from "../actions";
 import { followUpPath } from "../follow-up-data";
+import { actionSummariesPath } from "../../programme-summaries/summary-data";
 
 export const dynamic = "force-dynamic";
 export const metadata: Metadata = { robots: { index: false, follow: false }, referrer: "no-referrer" };
@@ -18,6 +20,7 @@ const errors = {
   "invalid-delivery": "Check the milestone note or the amount spent.",
   milestones_pending: "Record each milestone before completing the action.",
   unavailable: "The update could not be saved. Check your access and try again.",
+  "option-unavailable": "The reviewed programme option is unavailable.",
 } as const;
 
 function ActionSummary({ detail, t, locale }: { detail: z.infer<typeof actionDetail>; t: ReturnType<typeof uiText>; locale: string }) {
@@ -30,7 +33,7 @@ function ActionSummary({ detail, t, locale }: { detail: z.infer<typeof actionDet
       <p className="whitespace-pre-wrap break-words">{plan.proposedChange}</p>
       <dl className="grid gap-3 sm:grid-cols-2">
         <div><dt className="font-medium">{t("Action owner")}</dt><dd>{ownerName ?? `${t("Member")} · ${plan.ownerUserId.slice(0, 8)}`}</dd></div>
-        <div><dt className="font-medium">{t("Review date")}</dt><dd><time dateTime={plan.reviewOn}>{plan.reviewOn}</time></dd></div>
+        <div><dt className="font-medium">{t(detail.programme ? "Programme deadline" : "Review date")}</dt><dd><time dateTime={plan.reviewOn}>{plan.reviewOn}</time></dd></div>
         <div><dt className="font-medium">{t("Budget in minor units")}</dt><dd>{plan.budget.currency} {number.format(plan.budget.amountMinorUnits)}</dd></div>
         <div><dt className="font-medium">{t("Final spend in minor units")}</dt><dd>{detail.spentMinorUnits === null ? t("Pending") : `${plan.budget.currency} ${number.format(detail.spentMinorUnits)}`}</dd></div>
         <div><dt className="font-medium">{t("Baseline")}</dt><dd>{number.format(plan.finding.measure.baselineValue)} {plan.finding.measure.unit}</dd></div>
@@ -63,12 +66,31 @@ export default async function RsuActionPage({ params, searchParams }: {
   const deliveryAction = reference.success ? saveActionDelivery.bind(null, reference.data) : undefined;
 
   return (
-    <WorkspaceShell title={t("RSU action plan")}>
+    <WorkspaceShell title={t(detail?.programme ? "RSU programme plan" : "RSU action plan")}>
       <a className="mb-4 inline-flex min-h-11 items-center text-teal-800 underline" href={actionsPath}>{t("Return to actions")}</a>
       {detail ? (
         <div className="max-w-3xl space-y-5">
           {error && <p className="panel" role="alert">{t(error)}</p>}
           <ActionSummary detail={detail} t={t} locale={locale} />
+          {detail.programme && (
+            <section className="panel space-y-3" aria-labelledby="programme-description">
+              <h2 id="programme-description" className="text-xl font-semibold">{t("Suggested programme approach")}</h2>
+              <a href={detail.programme.option.url} rel="noreferrer" className="inline-flex min-h-11 items-center break-words text-teal-800 underline">{detail.programme.option.title}</a>
+              <p className="whitespace-pre-wrap break-words">{detail.programme.option.description}</p>
+              {!detail.programme.option.current && <p role="status">{t("The reviewed programme option is unavailable.")}</p>}
+              <dl className="grid gap-3 break-words sm:grid-cols-2">
+                {([
+                  ["Responsible role", detail.programme.option.responsibleRole],
+                  ["Implementation requirements", detail.programme.option.requirements],
+                  ["Delivery partners", detail.programme.partners], ["Delivery plan", detail.programme.deliveryPlan],
+                  ["Success criterion", detail.programme.option.successCriterion],
+                  ["Comparable follow-up measure", `${detail.plan.finding.measure.code} · ${detail.plan.finding.measure.version}`],
+                ] as const).map(([label, value]) => <div key={label}><dt className="font-medium">{t(label)}</dt><dd className="whitespace-pre-wrap">{value}</dd></div>)}
+              </dl>
+            </section>
+          )}
+          {reference.success && <RelatedClimateResources supabase={supabase} tenant={reference.data.tenant} locale={locale} context={{ measure: detail.plan.finding.measure.code }} />}
+          {detail.programme && reference.success && <a className="inline-flex min-h-11 items-center text-teal-800 underline" href={actionSummariesPath(reference.data.tenant, actionId)}>{t("Programme summaries")}</a>}
           {detail.completedAt && reference.success && (
             <a className="inline-flex min-h-11 items-center text-teal-800 underline" href={followUpPath(reference.data)}>{t("Follow-up outcomes")}</a>
           )}
@@ -83,20 +105,20 @@ export default async function RsuActionPage({ params, searchParams }: {
               <form action={sponsorAction} className="space-y-3">
                 <fieldset>
                   <legend className="font-medium">{t("Decision")}</legend>
-                  <label className="flex min-h-11 items-center gap-2"><input type="radio" name="decision" value="APPROVE" required />{t("Approve action plan")}</label>
+                  {detail.programme?.option.current !== false && <label className="flex min-h-11 items-center gap-2"><input type="radio" name="decision" value="APPROVE" required />{t(detail.programme ? "Approve programme plan" : "Approve action plan")}</label>}
                   <label className="flex min-h-11 items-center gap-2"><input type="radio" name="decision" value="REQUEST_CHANGES" required />{t("Request changes")}</label>
                 </fieldset>
                 <label className="block">{t("Decision note (required when requesting changes)")}
                   <textarea className="field" name="note" rows={3} maxLength={2000} defaultValue="" />
                 </label>
-                <label className="flex min-h-11 items-center gap-2"><input type="checkbox" name="confirmed" required />{t("I reviewed this exact action plan.")}</label>
+                <label className="flex min-h-11 items-center gap-2"><input type="checkbox" name="confirmed" required />{t(detail.programme ? "I reviewed this exact programme plan." : "I reviewed this exact action plan.")}</label>
                 <button className="button">{t("Save sponsor decision")}</button>
               </form>
             ) : <p>{t("Awaiting Vice-Chancellor sign-off.")}</p>}
           </section>
           <section id="action-delivery" className="panel space-y-4" aria-labelledby="action-delivery-title">
             <h2 id="action-delivery-title" className="text-xl font-semibold">{t("Delivery and milestones")}</h2>
-            {detail.isOwner && detail.plan.sponsorDecision?.decision === "APPROVE" && !detail.startedAt && (
+            {detail.isOwner && detail.plan.sponsorDecision?.decision === "APPROVE" && !detail.startedAt && detail.programme?.option.current !== false && (
               <form action={deliveryAction}>
                 <input type="hidden" name="transition" value="START" />
                 <button className="button">{t("Start delivery")}</button>

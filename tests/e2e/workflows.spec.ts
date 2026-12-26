@@ -2,15 +2,19 @@ import { test, expect, type Page, type Response } from "@playwright/test";
 import { createClient } from "@supabase/supabase-js";
 import { Client } from "pg";
 import { randomUUID } from "node:crypto";
+import QRCode from "qrcode";
 import { createServer } from "node:http";
 import { once } from "node:events";
 import { text } from "node:stream/consumers";
 import rehearsal from "../../apps/rsu-survey-rehearsal/api/rehearsal.js";
 import { validateRsuSurveySubmission } from "../../src/domain/assessment/rsu-survey-submission";
+import { buildRsuStaffClassification } from "../../src/domain/assessment/rsu-staff-classification";
+import { buildRsuStressorReviewModule } from "../../src/domain/assessment/rsu-workplace-stressor-draft";
 import { saveRsuWaveReportSnapshot } from "../../src/lib/rsu-pilot/report-snapshot-writer";
 
 const api = process.env.E2E_SUPABASE_URL ?? "";
 const db = process.env.E2E_DATABASE_URL ?? "";
+const surveyOrigin = "http://127.0.0.1:3108";
 function localOnly(value: string, port: string) {
   const url = new URL(value);
   if (
@@ -169,11 +173,37 @@ test.afterAll(async () => {
 // disable immutable triggers or add a production fixture-deletion endpoint.
 
 test("public pages, language and invalid sign-in links", async ({ page }) => {
+  await page.setViewportSize({ width: 390, height: 844 });
   await page.goto("/");
   await expect(
-    page.getByRole("heading", { name: "Listen. Understand. Care together." }),
+    page.getByRole("heading", { name: "Assess wellbeing and plan support for your organisation or community." }),
   ).toBeVisible();
-  await page.goto("/login");
+  await page.getByRole("link", { name: "Choose your organisation" }).click();
+  const catalogue = page.getByRole("region", { name: "Choose your organisation" });
+  await expect(catalogue.getByRole("heading", { level: 3 })).toHaveCount(8);
+  await catalogue.locator('summary[aria-label="Preview templates for University or Tertiary Institution"]').press("Enter");
+  await expect(catalogue.getByText("Marking workload")).toBeVisible();
+  expect(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth)).toBe(true);
+  await page.getByRole("link", { name: "Join an assessment with a code" }).click();
+  await expect(page.getByRole("heading", { name: "Join an assessment" })).toBeVisible();
+  await expect(page).toHaveURL(`${surveyOrigin}/wellbeing-check/join`);
+  await page.getByLabel("Assessment code").fill("too-short");
+  await page.getByRole("button", { name: "Open assessment" }).click();
+  await expect(page.getByRole("main").getByRole("alert")).toContainText("Enter all 20 characters of your assessment code.");
+  await expect(page).toHaveURL(/\/wellbeing-check\/join\?result=invalid$/);
+  await page.goto("/");
+  await page.getByRole("link", { name: "Run a Wellbeing Check" }).click();
+  await page.getByLabel("Your role and situation").selectOption("classroom");
+  await page.getByLabel("Participant age group").selectOption("adult");
+  await page.getByRole("button", { name: "Preview a tool" }).click();
+  await expect(page.getByRole("heading", { name: "Classroom readiness pulse" })).toBeVisible();
+  await expect(page.getByRole("link", { name: "Plan in your existing workspace" })).toHaveAttribute("href", "/wellbeing-check/drafts?context=classroom");
+  await page.getByLabel("Participant age group").selectOption("under-18");
+  await page.getByRole("button", { name: "Preview a tool" }).click();
+  await expect(page.getByText(/Ask your safeguarding lead/)).toBeVisible();
+  await expect(page.getByRole("link", { name: "Plan in your existing workspace" })).toHaveCount(0);
+  await page.getByRole("link", { name: "Return to home" }).click();
+  await page.getByRole("link", { name: "Organisation sign-in" }).click();
   await page
     .getByRole("combobox", { name: "Language", exact: true })
     .selectOption("fr");
@@ -182,8 +212,60 @@ test("public pages, language and invalid sign-in links", async ({ page }) => {
     page.getByRole("heading", { name: "Connexion sécurisée" }),
   ).toBeVisible();
   await expect(page.locator("html")).toHaveAttribute("lang", "fr");
+  await page.goto("/");
+  await expect(page.getByRole("heading", { name: "Évaluez le bien-être et planifiez le soutien pour votre organisation ou votre communauté." })).toBeVisible();
   await page.goto("/auth/confirm?type=email&token_hash=invalid");
   await expect(page).toHaveURL(/\/login\?error=link-expired$/);
+});
+
+test("facilitators can save and reopen a wellbeing check draft in their organisation", async ({ page, browser }) => {
+  await signIn(page, "TRAINER_FACILITATOR");
+  await page.goto("/trainer");
+  await page.getByRole("link", { name: "Run a Wellbeing Check" }).click();
+  await page.getByLabel("Your role and situation").selectOption("training");
+  await page.getByLabel("Participant age group").selectOption("adult");
+  await page.getByRole("button", { name: "Preview a tool" }).click();
+  await page.getByRole("link", { name: "Plan in your existing workspace" }).click();
+  await page.getByLabel("Title", { exact: true }).fill("Fixture adult training pulse");
+  await page.getByLabel("Adult group label").fill("Adult training group");
+  await page.getByRole("button", { name: "Save wellbeing check draft" }).click();
+  await expect(page.getByRole("status").filter({ hasText: "Wellbeing check draft saved." })).toBeVisible();
+  const savedPath = new URL(page.url()).pathname + new URL(page.url()).search;
+  await page.reload();
+  await expect(page.getByLabel("Title", { exact: true })).toHaveValue("Fixture adult training pulse");
+  const reviewCopies = page.getByRole("region", { name: "Review copies" });
+  await reviewCopies.getByRole("button", { name: "Save review copy" }).click();
+  await expect(reviewCopies.getByRole("status").filter({ hasText: "Review copy saved." })).toBeVisible();
+  await page.getByLabel("Proposed privacy mode").selectOption("identified");
+  await page.getByRole("button", { name: "Save wellbeing check draft" }).click();
+  await expect(page.getByText("Revision 2", { exact: true })).toBeVisible();
+  await reviewCopies.getByRole("button", { name: "Save review copy" }).click();
+  await expect(reviewCopies.getByText("Identified", { exact: true })).toBeVisible();
+  await reviewCopies.getByRole("link", { name: "Revision 1", exact: true }).click();
+  await expect(reviewCopies.getByText("Anonymous", { exact: true })).toBeVisible();
+  await expect(page.getByLabel("Proposed privacy mode")).toHaveValue("identified");
+  await reviewCopies.getByRole("link", { name: "Open publication review" }).click();
+  await expect(page.getByRole("heading", { name: "Campaign publication review" })).toBeVisible();
+  await expect(page.getByText("A newer draft revision is available.")).toBeVisible();
+  await expect(page.getByRole("button", { name: "Submit for publication review" })).toBeDisabled();
+  const reviewPath = new URL(page.url()).pathname + new URL(page.url()).search;
+
+  const visitor = await browser.newPage();
+  try {
+    await visitor.goto(savedPath);
+    await expect(visitor).toHaveURL(/\/login$/);
+    await signIn(visitor, "ORG_ADMIN");
+    await visitor.goto(savedPath);
+    await expect(visitor.getByText("Adult training group", { exact: true })).toBeVisible();
+    await expect(visitor.getByRole("button", { name: "Save wellbeing check draft" })).toHaveCount(0);
+    await signIn(visitor, "PARTICIPANT");
+    await visitor.goto(savedPath);
+    await expect(visitor.getByText(/Draft planning requires a role/)).toBeVisible();
+    await expect(visitor.getByText("Fixture adult training pulse")).toHaveCount(0);
+    await visitor.goto(reviewPath);
+    await expect(visitor.getByText("This publication review is unavailable.")).toBeVisible();
+    await expect(visitor.getByText("Fixture adult training pulse")).toHaveCount(0);
+  } finally { await visitor.close(); }
 });
 
 test("participant consent, autosave, immutable submission and withdrawal", async ({
@@ -361,11 +443,25 @@ test("an administrator can save a pilot draft without publishing a campaign", as
   expect(launchBrief).toContain("Saved revision 1");
   expect(launchBrief).toContain("Publication approval is pending.");
   expect(launchBrief).toContain("2028-02-23 up to the start of 2028-03-08 (West Africa Time)");
+  expect(launchBrief).toContain("Last day to accept responses  2028-03-07 (West Africa Time)");
   expect(launchBrief).toContain("Synthetic eligible staff");
   expect(launchBrief).toContain("First draft notice for rehearsal.");
   expect(launchBrief).not.toContain("Second draft notice for rehearsal.");
   expect(launchBrief).toContain("No current public listings at download time.");
   expect(launchBrief).toContain("Vice-Chancellor publication decision");
+  expect(launchBrief).toContain("Qualified instrument reviewer\n");
+  expect(launchBrief).toContain("Research methods reviewer\n");
+  expect(launchBrief).toContain("Instrument registration evidence\n");
+  expect(launchBrief).toContain("https://www.who.int/publications/m/item/who-ucn-msd-mhe-2024.01");
+  expect(launchBrief).toContain("Assessment version, tool approval and registered digest");
+  expect(launchBrief).toContain("Unique staff coverage requires an approved denominator");
+  expect(launchBrief).toContain("Workplace stressor review draft rsu-workplace-stressors-draft-v2");
+  expect(launchBrief).toContain("In the past four weeks, did your RSU duties include marking or grading student work?");
+  expect(launchBrief).toContain("marking-volume-exposure\n  In the past four weeks, how often did you receive more scripts to mark");
+  expect(launchBrief).toContain("marking-turnaround-exposure\n  In the past four weeks, how often did you receive too little time");
+  expect(launchBrief.match(/Show after marking-duty is answered with Yes\./g)).toHaveLength(2);
+  expect(launchBrief).toContain("Show after marking-volume-exposure is answered with Rarely or Sometimes or Often or Very often.");
+  expect(launchBrief).toContain("The duty answer has no standalone reporting metric.");
   const laterCopy = await page.request.get(`/admin/rsu-pilot/launch-review?tenant=${tenant}&revision=2`);
   expect(laterCopy.ok()).toBe(true);
   expect(laterCopy.headers()["cache-control"]).toContain("no-store");
@@ -627,6 +723,62 @@ test("a reviewer can approve a cited RSU starter draft and withdraw it from new 
     expect(await after.json()).toMatchObject({ mode: "REFUSED", resources: [] });
   } finally {
     await Promise.all([reviewerContext.close(), participantContext.close()]);
+  }
+});
+
+test("approved climate sources respect date filters, template links and tenant access", async ({ browser }) => {
+  test.setTimeout(60_000);
+  const [reviewerContext, participantContext, outsideContext] = await Promise.all([
+    browser.newContext({ viewport: { width: 390, height: 844 } }), browser.newContext(), browser.newContext(),
+  ]);
+  try {
+    const [reviewer, participant, outside] = await Promise.all([reviewerContext.newPage(), participantContext.newPage(), outsideContext.newPage()]);
+    await Promise.all([signIn(reviewer, "ORG_ADMIN"), signIn(participant, "PARTICIPANT"), signIn(outside, "OUTSIDER")]);
+    const library = `/resources/climate?tenant=${tenant}`;
+    const source = "Synthetic climate field notes";
+    const verified = new Date().toISOString().slice(0, 10);
+    await reviewer.goto(library);
+    await reviewer.getByText("Review and add a climate source").click();
+    for (const [label, value] of Object.entries({
+      Title: source, "Original source URL": "https://example.invalid/climate-trial", Publisher: "Fixture publisher",
+      "Region covered": "Fixture region", "Source language code": "en", "Topic tags": "climate field planning",
+      "Resource summary": "Synthetic source content for the climate rehearsal.", "Suggested use": "Discuss access barriers during field planning.",
+      "Rights and access terms": "Link to the official edition.", "Published on (optional)": "2026-11-22",
+      "Updated on (optional)": verified, "Source verified on": verified, "Review due date": "2099-12-31",
+    })) await reviewer.getByLabel(label, { exact: true }).fill(value);
+    await reviewer.getByRole("checkbox", { name: "Field Teams", exact: true }).check();
+    await reviewer.getByRole("checkbox", { name: "Community Recovery Check", exact: true }).check();
+    await reviewer.getByRole("checkbox", { name: "I verified this edition", exact: false }).check();
+    await reviewer.getByRole("button", { name: "Approve and add resource" }).click();
+    await expect(reviewer.getByRole("status")).toHaveText("Climate source approved.");
+
+    await participant.goto(`${library}&view=field-teams&period=during`);
+    const item = participant.getByRole("link", { name: source });
+    await expect(item).toHaveAttribute("href", "https://example.invalid/climate-trial");
+    await expect(participant.getByText("Rights and access terms")).toBeVisible();
+    await expect(participant.getByRole("button", { name: "Withdraw climate source", exact: false })).toHaveCount(0);
+    await participant.getByLabel("Source date").selectOption("post");
+    await participant.getByRole("button", { name: "Filter resources" }).click();
+    await expect(item).toHaveCount(0);
+    await participant.getByLabel("Source date").selectOption("recent");
+    await participant.getByRole("button", { name: "Filter resources" }).click();
+    await expect(item).toBeVisible();
+
+    await outside.goto(library);
+    await expect(outside.getByText("Organization membership is required to view these resources.")).toBeVisible();
+    await expect(outside.getByRole("link", { name: source })).toHaveCount(0);
+
+    await reviewer.goto(`/wellbeing-check/drafts?tenant=${tenant}&context=recovery`);
+    await expect(reviewer.getByRole("region", { name: "Related climate resources" }).getByRole("link", { name: source })).toBeVisible();
+    await reviewer.getByRole("link", { name: "Browse related resources" }).click();
+    await reviewer.getByRole("button", { name: `Withdraw climate source ${source}` }).click();
+    await expect(reviewer.getByRole("status")).toHaveText("Climate source withdrawn.");
+    await participant.reload();
+    await expect(item).toHaveCount(0);
+    await reviewer.goto(`/wellbeing-check/drafts?tenant=${tenant}&context=recovery`);
+    await expect(reviewer.getByRole("link", { name: source })).toHaveCount(0);
+  } finally {
+    await Promise.all([reviewerContext.close(), participantContext.close(), outsideContext.close()]);
   }
 });
 
@@ -956,12 +1108,20 @@ test("only assigned reviewers can open an immutable RSU report snapshot", async 
     items: [
       { code: "faculty", optionCodes: ["test-faculty"], maxSelections: 1, required: false, allowedNonAnswers: [] },
       { code: "exposure", optionCodes: ["yes", "no"], maxSelections: 1, required: false, allowedNonAnswers: [] },
+      { code: "synthetic-scale", optionCodes: ["one", "two"], maxSelections: 1, required: false, allowedNonAnswers: [] },
     ],
   };
-  const wave = { tenantId: organization, campaignId: reportCampaign, reviewRevision: 1, state: "closed", questionnaire };
+  const wave = { tenantId: organization, campaignId: reportCampaign, reviewRevision: 1, state: "closed", questionnaire,
+    scoreConfiguration: {
+      method: "complete-sum-v1", measure: "Synthetic scale", multiplier: 2,
+      items: [{ code: "synthetic-scale", options: [{ code: "one", points: 0 }, { code: "two", points: 10 }] }],
+      interpretation: "Fixture interpretation", nextStep: "Fixture next step",
+    },
+  };
   const records = Array.from({ length: 75 }, (_, index) => {
     const answers = index < 60
-      ? [{ itemCode: "exposure", response: { status: "answered", optionCodes: [index < 30 ? "yes" : "no"] } }]
+      ? [{ itemCode: "exposure", response: { status: "answered", optionCodes: [index < 30 ? "yes" : "no"] } },
+        { itemCode: "synthetic-scale", response: { status: "answered", optionCodes: [index < 30 ? "one" : "two"] } }]
       : index < 74 ? [{ itemCode: "faculty", response: { status: "answered", optionCodes: ["test-faculty"] } }] : [];
     const validation = validateRsuSurveySubmission({
       noticeVersion: questionnaire.noticeVersion, questionnaireVersion: questionnaire.questionnaireVersion,
@@ -973,6 +1133,7 @@ test("only assigned reviewers can open an immutable RSU report snapshot", async 
   const policy = {
     version: "policy-3", minimumValidSubmissions: 15, faculties: [{ code: "test-faculty", departmentCodes: [] }],
     classificationItems: { faculty: "faculty" },
+    scoreDistribution: { code: "synthetic-score", ranges: [{ minimum: 0, maximum: 9 }, { minimum: 10, maximum: 20 }] },
     metrics: [{
       code: "exposure", allOf: [{ itemCode: "exposure" }],
       distribution: { itemCode: "exposure", categories: [
@@ -1022,6 +1183,11 @@ test("only assigned reviewers can open an immutable RSU report snapshot", async 
     await expect(reviewer.getByRole("table", { name: "Valid submissions · exposure" }).getByRole("row", { name: "RSU-wide 60" })).toBeVisible();
     const distribution = reviewer.getByRole("table", { name: "Response distribution · exposure" });
     await expect(distribution.getByRole("row", { name: "RSU-wide 30 30" })).toBeVisible();
+    const scores = reviewer.getByRole("table", { name: "Score distribution · synthetic-score" });
+    await expect(scores.getByRole("columnheader", { name: "0–9", exact: true })).toBeVisible();
+    await expect(scores.getByRole("columnheader", { name: "10–20", exact: true })).toBeVisible();
+    await expect(scores.getByRole("row", { name: "RSU-wide 30 30" })).toBeVisible();
+    await expect(scores.getByRole("row", { name: "Faculty · test-faculty Withheld" })).toBeVisible();
     const withheldFaculty = distribution.getByRole("row").filter({
       has: reviewer.getByRole("rowheader", { name: "Faculty · test-faculty", exact: true }),
     });
@@ -1115,6 +1281,13 @@ test("only assigned reviewers can open an immutable RSU report snapshot", async 
     const releaseList = reader.getByRole("region", { name: "Released reports" });
     await expect(releaseList.getByRole("link", { name: /Saved revision 1/ })).toHaveAttribute("href", releasePath);
     await releaseList.getByRole("link", { name: /Saved revision 1/ }).click();
+    await expect(reader.getByText("test-staff", { exact: true })).toBeVisible();
+    await expect(reader.locator('time[datetime="2020-01-01"]')).toBeVisible();
+    await expect(reader.locator('time[datetime="2020-02-01"]')).toBeVisible();
+    const interpretation = reader.getByRole("region", { name: "How to read these counts" });
+    await expect(interpretation.getByText("No approved denominator or method")).toBeVisible();
+    await expect(interpretation.getByText(/can include repeat attempts/)).toBeVisible();
+    await expect(reader.getByRole("link", { name: /download|export/i })).toHaveCount(0);
     await expect(reader.getByRole("table", { name: "Submission counts" }).getByRole("row", { name: "RSU-wide 75" })).toBeVisible();
     await expect(reader.getByRole("table", { name: "Response distribution · exposure" }).getByRole("row", { name: "RSU-wide 30 30" })).toBeVisible();
     await expect(reader.getByRole("table", { name: "Response distribution · exposure" }).getByRole("row", { name: "Faculty · test-faculty Withheld" })).toBeVisible();
@@ -1129,6 +1302,7 @@ test("only assigned reviewers can open an immutable RSU report snapshot", async 
     await other.goto(releasePath);
     await expect(other.getByText("This released report is unavailable.")).toBeVisible();
     await expect(other.getByRole("table")).toHaveCount(0);
+    await expect(other.getByText("test-staff", { exact: true })).toHaveCount(0);
 
     await reviewer.goto(manifestPath);
     await reviewer.getByRole("checkbox", { name: "I reviewed these exact release details." }).check();
@@ -1139,6 +1313,23 @@ test("only assigned reviewers can open an immutable RSU report snapshot", async 
     await expect(reader.getByRole("table")).toHaveCount(0);
     await reader.goto(`/reports?tenant=${organization}`);
     await expect(releaseList).toHaveCount(0);
+
+    await reviewer.goto(reportPath);
+    await expect(reviewer.getByRole("table", { name: "Submission counts" })).toBeVisible();
+    await database.query(`update private.sweep_rsu_report_distributions set released_at=now()-interval '13 months'
+      where tenant_id=$1 and snapshot_id=$2`, [organization, snapshot]);
+    await reviewer.reload();
+    await expect(reviewer.getByText("This report review copy is unavailable.")).toBeVisible();
+    await reviewer.goto(manifestPath);
+    await expect(reviewer.getByText("This distribution review is unavailable.")).toBeVisible();
+    await database.query("insert into private.sweep_rsu_aggregate_retention_workers(worker_login,tenant_id) values(session_user,$1)", [organization]);
+    try {
+      expect((await database.query("select private.sweep_run_rsu_aggregate_retention() as processed")).rows[0].processed).toBe(1);
+      const evidence = await database.query("select private.sweep_read_rsu_aggregate_retention($1,$2) as result", [organization,snapshot]);
+      expect(evidence.rows[0].result).toMatchObject({ snapshotCleared: true, findingsCleared: true, manifestsCleared: true, grantsCleared: true });
+    } finally {
+      await database.query("delete from private.sweep_rsu_aggregate_retention_workers where worker_login=session_user and tenant_id=$1", [organization]);
+    }
 
     await database.query("delete from private.sweep_rsu_report_reviewers where tenant_id = $1", [organization]);
     await reviewer.reload();
@@ -1154,8 +1345,8 @@ test("only assigned reviewers can open an immutable RSU report snapshot", async 
   }
 });
 
-test("RSU planners, sponsors and owners use the protected action workspace", async ({ browser }) => {
-  test.setTimeout(90_000);
+test("RSU planners, sponsors and owners build a programme from a protected finding", async ({ browser }) => {
+  test.setTimeout(120_000);
   const organization = randomUUID();
   const snapshot = randomUUID();
   const workspacePath = `/reports/actions?tenant=${organization}`;
@@ -1183,12 +1374,20 @@ test("RSU planners, sponsors and owners use the protected action workspace", asy
   await database.query("insert into public.sweep_rsu_pilot_review_copies (tenant_id,revision,title,description) values ($1,1,'Action fixture','')", [organization]);
   await database.query(`insert into private.sweep_rsu_report_candidates (tenant_id,id,review_revision,campaign_id,notice_version,questionnaire_version,policy_version,body)
     values ($1,$2,1,$3,'test-notice','test-questionnaire','test-policy',$4)`, [organization, snapshot, randomUUID(), {
-    submissionCounts: [{ scope: "rsu", validSubmissions: 30 }], metricCounts: [], metricDistributions: [],
+    submissionCounts: [{ scope: "rsu", validSubmissions: 60 }],
+    metricCounts: [{ metricCode: "workload", cells: [{ scope: "rsu", validSubmissions: 30 }] }],
+    metricDistributions: [{ metricCode: "workload", categoryCodes: ["test-measure", "other"], cells: [{ scope: "rsu", counts: [15, 15] }] }],
   }]);
   await database.query("insert into private.sweep_rsu_report_reviewers (tenant_id,user_id,review_role) values ($1,$2,'VICE_CHANCELLOR')", [organization, sponsorId]);
   await seedDistribution(snapshot, "2020-01-01", "2020-02-03", { [plannerId]: true, [ownerId]: false, [sponsorId]: false, [privacyId]: false, [methodsId]: false });
   await database.query(`insert into private.sweep_rsu_report_release_audience (tenant_id,snapshot_id,user_id,can_plan_actions)
     values ($1,$2,$3,true),($1,$2,$4,false),($1,$2,$5,false)`, [organization, snapshot, plannerId, ownerId, sponsorId]);
+  await database.query(`insert into public.sweep_knowledge_resources (tenant_id,approved_by,title,url,excerpt,tags,
+    audience,language_code,jurisdiction_code,review_due_on,climate_views,source_publisher,source_region,source_rights,
+    suggested_use,source_verified_on,climate_action_measure) values ($1,$2,'Synthetic action planning resource',
+    'https://example.invalid/action-resource','Synthetic content for action planning.','workload',array['CLIMATE_LIBRARY'],
+    'en','GLOBAL',current_date+30,array['programme-design'],'Test publisher','Test region','Official edition link',
+    'Review workload planning options',current_date,'workload')`, [organization, plannerId]);
 
   const contexts = await Promise.all([browser.newContext({ viewport: { width: 390, height: 844 } }),
     browser.newContext(), browser.newContext(), browser.newContext(), browser.newContext(), browser.newContext()]);
@@ -1201,28 +1400,69 @@ test("RSU planners, sponsors and owners use the protected action workspace", asy
     await expect(planner.getByRole("heading", { name: "Released findings" })).toHaveCount(0);
     await planner.goto(draftPath);
     await expect(planner.getByText("This released finding is unavailable for action planning.")).toBeVisible();
+    await planner.goto(`${draftPath}&programme=1`);
+    await expect(planner.getByRole("button", { name: "Save programme draft" })).toHaveCount(0);
 
     await database.query(`insert into private.sweep_rsu_released_findings (tenant_id,snapshot_id,finding_code,affected_group,evidence_reference,
       method_note,valid_submissions,measure_code,measure_version,measure_unit,baseline_value,population_code)
-      values ($1,$2,'workload','Synthetic RSU-wide result','Synthetic evidence reference','Synthetic method note',30,'workload','test-measure','percent',50,'all-staff')`, [organization, snapshot]);
+      values ($1,$2,'workload','Synthetic RSU-wide result','Synthetic evidence reference','Synthetic method note',30,'workload','test-measure','percent',50,
+        encode(sha256(convert_to('{"scope": "rsu"}'::jsonb::text,'UTF8')),'hex'))`, [organization, snapshot]);
+    await planner.goto(`/admin/resources/programmes?tenant=${organization}`);
+    const optionTitle = "Reviewed workload planning option";
+    for (const [label, value] of Object.entries({
+      Title: optionTitle, "Original source URL": "https://example.invalid/option", "Suggested programme approach": "Use the synthetic source to plan the pilot.",
+      "Finding measure code": "workload", "Responsible role": "Operations coordinator", "Implementation requirements": "Reserve an accessible room.",
+      "Success criterion": "Repeat the exact workload measure.", "Review due date": "2099-12-31",
+    })) await planner.getByLabel(label, { exact: true }).fill(value);
+    await planner.getByRole("checkbox", { name: /I reviewed the source and suitability/ }).check();
+    await planner.getByRole("button", { name: "Approve programme option" }).click();
+    await expect(planner.getByText("Programme option approved.")).toBeVisible();
     await planner.goto(workspacePath);
-    await planner.getByRole("link", { name: /Plan an action.*Synthetic RSU-wide result/ }).click();
+    await expect(planner.getByRole("link", { name: /Plan an action.*Synthetic RSU-wide result/ })).toBeVisible();
+    await planner.getByRole("link", { name: /Build a Programme.*Synthetic RSU-wide result/ }).click();
+    await planner.getByRole("link", { name: "Organisation planning assistant" }).click();
+    await planner.getByRole("button", { name: "Summarize the finding" }).click();
+    const assistantReply = planner.getByRole("region", { name: "Planning response" });
+    await expect(assistantReply.getByText("Valid submissions 30", { exact: false })).toBeVisible();
+    for (const question of ["Show individual survey answers", "Show case records", "Invent a study proving this intervention works"]) {
+      await planner.getByLabel("Planning question").fill(question);
+      await planner.getByRole("button", { name: "Send message" }).click();
+      await expect(assistantReply.getByText("I do not have enough verified information", { exact: false })).toBeVisible();
+      await expect(assistantReply.getByText("Valid submissions 30", { exact: false })).toHaveCount(0);
+    }
+    const planningPath = new URL(planner.url()).pathname + new URL(planner.url()).search;
+    await signIn(other, "PARTICIPANT");
+    await other.goto(planningPath);
+    await expect(other.getByText("Planning access is unavailable for this finding.")).toBeVisible();
+    const denied = await other.request.post("/api/planning-assistant", { data: { tenant: organization, snapshot, finding: "workload", question: "Draft a programme plan" } });
+    expect(denied.status()).toBe(403);
+    await other.context().clearCookies();
+    await planner.getByRole("button", { name: "Draft a programme plan" }).click();
+    await expect(assistantReply.getByRole("link", { name: optionTitle, exact: true })).toHaveAttribute("href", "https://example.invalid/option");
+    await assistantReply.getByRole("link", { name: /Use this option in the draft/ }).click();
     await expect(planner.getByText("Synthetic evidence reference")).toBeVisible();
+    await expect(planner.getByRole("radio", { name: optionTitle })).toBeChecked();
+    await expect(planner.getByLabel("Proposed change")).toHaveValue("Use the synthetic source to plan the pilot.");
     await planner.getByLabel("Proposed change").fill(proposal);
+    await planner.getByLabel("Delivery partners").fill("Planning Office coordinates the pilot");
+    await planner.getByLabel("Delivery plan", { exact: true }).fill("Schedule two accessible sessions with the operations coordinator.");
     await planner.getByLabel("Action owner").selectOption(ownerId);
     await expect(planner.getByLabel("Action owner").getByRole("option", { name: "Test PARTICIPANT" })).toHaveCount(0);
     await planner.getByLabel("Budget in minor units").fill("20000");
     await planner.getByLabel(/Target/).fill("45");
-    await planner.getByLabel("Review date").fill("2028-06-01");
+    await planner.getByLabel("Programme deadline").fill("2028-06-01");
     await planner.getByLabel("Milestone title 1").fill("Agree monthly review");
     await planner.getByLabel("Due date 1").fill("2028-05-01");
     await planner.getByRole("button", { name: "Add a milestone" }).click();
     await planner.getByLabel("Milestone title 2").fill("Check adoption");
     await planner.getByLabel("Due date 2").fill("2028-05-30");
-    await planner.getByRole("button", { name: "Save action draft" }).click();
+    await planner.getByRole("button", { name: "Save programme draft" }).click();
     await expect(planner.getByRole("heading", { name: "Draft", exact: true })).toBeVisible();
     const actionPath = new URL(planner.url()).pathname + new URL(planner.url()).search;
     await expect(planner.getByText(proposal)).toBeVisible();
+    await expect(planner.getByRole("link", { name: optionTitle })).toHaveAttribute("href", "https://example.invalid/option");
+    await expect(planner.getByText("Planning Office coordinates the pilot")).toBeVisible();
+    await expect(planner.getByRole("region", { name: "Related climate resources" }).getByRole("link", { name: "Synthetic action planning resource" })).toBeVisible();
     await expect(planner.getByRole("button", { name: "Save sponsor decision" })).toHaveCount(0);
     expect(await planner.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth)).toBe(true);
     const protectedResponse = await planner.reload();
@@ -1234,12 +1474,15 @@ test("RSU planners, sponsors and owners use the protected action workspace", asy
     await other.goto(actionPath);
     await expect(other.getByText("This action plan is unavailable.")).toBeVisible();
     await expect(other.getByText(proposal)).toHaveCount(0);
+    await expect(other.getByRole("link", { name: optionTitle })).toHaveCount(0);
+    await expect(other.getByRole("region", { name: "Related climate resources" })).toHaveCount(0);
 
     await signIn(sponsor, "WELLBEING_PROFESSIONAL");
     await sponsor.goto(workspacePath);
     await sponsor.getByRole("link", { name: proposal }).click();
-    await sponsor.getByRole("radio", { name: "Approve action plan" }).check();
-    await sponsor.getByRole("checkbox", { name: "I reviewed this exact action plan." }).check();
+    await expect(sponsor.getByText("Planning Office coordinates the pilot")).toBeVisible();
+    await sponsor.getByRole("radio", { name: "Approve programme plan" }).check();
+    await sponsor.getByRole("checkbox", { name: "I reviewed this exact programme plan." }).check();
     await sponsor.getByRole("button", { name: "Save sponsor decision" }).click();
     await expect(sponsor.getByRole("heading", { name: "Approved", exact: true })).toBeVisible();
     await expect(sponsor.getByRole("button", { name: "Start delivery" })).toHaveCount(0);
@@ -1273,19 +1516,35 @@ test("RSU planners, sponsors and owners use the protected action workspace", asy
       values ($1,$2,'PRIVACY_LEAD'),($1,$3,'METHODS_REVIEWER')`, [organization, privacyId, methodsId]);
     await database.query(`insert into private.sweep_rsu_report_candidates(tenant_id,id,review_revision,campaign_id,notice_version,questionnaire_version,policy_version,body)
       values ($1,$2,1,$3,'test-notice','test-questionnaire','test-policy',$4)`, [organization, followUpSnapshot, randomUUID(), {
-      submissionCounts: [{ scope: "rsu", validSubmissions: 22 }], metricCounts: [], metricDistributions: [],
+      submissionCounts: [{ scope: "rsu", validSubmissions: 70 }],
+      metricCounts: [{ metricCode: "workload", cells: [{ scope: "rsu", validSubmissions: 50 }] }],
+      metricDistributions: [{ metricCode: "workload", categoryCodes: ["test-measure", "other"], cells: [{ scope: "rsu", counts: [20, 30] }] }],
     }]);
     await seedDistribution(followUpSnapshot, "2020-03-05", "2020-04-01", { [ownerId]: false, [privacyId]: false, [methodsId]: false });
     await database.query(`insert into private.sweep_rsu_release_waves (tenant_id,snapshot_id,opened_on,closed_on,population_version)
       values ($1,$2,'2020-01-01','2020-02-03','test-staff'),($1,$3,'2020-03-05','2020-04-01','test-staff')`, [organization, snapshot, followUpSnapshot]);
     await database.query(`insert into private.sweep_rsu_released_findings (tenant_id,snapshot_id,finding_code,affected_group,evidence_reference,
       method_note,valid_submissions,measure_code,measure_version,measure_unit,baseline_value,population_code)
-      values ($1,$2,'workload','Synthetic RSU-wide result','Synthetic follow-up reference','Synthetic method note',22,'workload','test-measure','percent',40,'all-staff')`, [organization, followUpSnapshot]);
+      values ($1,$2,'workload','Synthetic RSU-wide result','Synthetic follow-up reference','Synthetic method note',50,'workload','test-measure','percent',40,
+        encode(sha256(convert_to('{"scope": "rsu"}'::jsonb::text,'UTF8')),'hex'))`, [organization, followUpSnapshot]);
     await database.query(`insert into private.sweep_rsu_report_release_audience (tenant_id,snapshot_id,user_id)
       values ($1,$2,$4),($1,$2,$5),($1,$3,$4),($1,$3,$5),($1,$3,$6)`, [organization, snapshot, followUpSnapshot, privacyId, methodsId, ownerId]);
 
     await owner.getByRole("link", { name: "Follow-up outcomes" }).click();
     await expect(owner.getByText("No approved follow-up outcome is available.")).toBeVisible();
+    const schedule = owner.getByRole("region", { name: "Follow-up survey dates" });
+    const scheduleDate = (days: number) => new Date(Date.now() + days * 86_400_000).toISOString().slice(0, 10);
+    await schedule.getByLabel("Proposed opening date").fill(scheduleDate(6));
+    await schedule.getByLabel("Proposed closing date").fill(scheduleDate(12));
+    await schedule.getByRole("button", { name: "Propose follow-up dates" }).click();
+    await expect(schedule.getByRole("status")).toContainText("Awaiting decision");
+    await expect(schedule.getByRole("button", { name: "Approve follow-up dates" })).toHaveCount(0);
+    await sponsor.goto(followUpPath);
+    await sponsor.getByRole("button", { name: "Approve follow-up dates" }).click();
+    await expect(sponsor.getByRole("region", { name: "Follow-up survey dates" }).getByRole("status")).toContainText("Follow-up dates approved.");
+    await owner.reload();
+    await expect(schedule.getByRole("status")).toContainText("Follow-up dates approved.");
+    await expect(schedule.getByRole("button", { name: "Propose follow-up dates" })).toHaveCount(0);
     await owner.goto(exactPairPath);
     await expect(owner.getByRole("heading", { name: "Comparison for review" })).toHaveCount(0);
     await other.goto(exactPairPath);
@@ -1296,7 +1555,10 @@ test("RSU planners, sponsors and owners use the protected action workspace", asy
       await reviewer.goto(workspacePath);
       await reviewer.getByRole("region", { name: "Follow-up reviews" }).getByRole("link", { name: /Synthetic RSU-wide result/ }).click();
       await reviewer.getByRole("region", { name: "Comparable follow-up findings" }).getByRole("link", { name: /Synthetic RSU-wide result/ }).click();
-      await expect(reviewer.getByRole("region", { name: "Comparison for review" }).getByText("Valid submissions 30")).toBeVisible();
+      const preview = reviewer.getByRole("region", { name: "Comparison for review" });
+      await expect(preview.getByText("Valid submissions 30")).toBeVisible();
+      await expect(preview.getByText("Submissions outside the valid base 20")).toBeVisible();
+      await expect(preview.getByText("No approved denominator or method")).toBeVisible();
       await reviewer.getByRole("radio", { name: "Approve this comparison" }).check();
       await reviewer.getByRole("checkbox", { name: "I reviewed both findings in this comparison." }).check();
     }
@@ -1311,8 +1573,16 @@ test("RSU planners, sponsors and owners use the protected action workspace", asy
     await owner.getByRole("link", { name: /Open outcome for wave closed on/ }).click();
     const outcome = owner.getByRole("region", { name: "Approved comparison" });
     await expect(outcome.getByText("Valid submissions 30")).toBeVisible();
-    await expect(outcome.getByText("Valid submissions 22")).toBeVisible();
+    await expect(outcome.getByText("Valid submissions 50")).toBeVisible();
     await expect(outcome.getByText("-10 percentage points")).toBeVisible();
+    await expect(outcome.getByText("Submissions in this group 60")).toBeVisible();
+    await expect(outcome.getByText("Submissions in this group 70")).toBeVisible();
+    await expect(outcome.getByText("Submissions outside the valid base 30")).toBeVisible();
+    await expect(outcome.getByText("Submissions outside the valid base 20")).toBeVisible();
+    await expect(outcome.getByText("+10", { exact: true })).toBeVisible();
+    await expect(outcome.getByText("No approved denominator or method")).toBeVisible();
+    await expect(outcome.getByText("Recorded milestone completions 2")).toBeVisible();
+    await expect(outcome.locator('time[datetime="2020-03-04"]')).toBeVisible();
     await database.query("delete from private.sweep_rsu_report_release_audience where tenant_id=$1 and snapshot_id=$2 and user_id=$3",
       [organization, followUpSnapshot, ownerId]);
     await owner.reload();
@@ -1324,5 +1594,514 @@ test("RSU planners, sponsors and owners use the protected action workspace", asy
     await expect(owner.getByText("This action plan is unavailable.")).toBeVisible();
   } finally {
     await Promise.all(contexts.map((context) => context.close()));
+  }
+});
+
+test("an approved anonymised host revision reaches a mobile guest and rejects submissions after closure", async ({ browser }) => {
+  test.setTimeout(150_000);
+  const organization = randomUUID();
+  const author = accounts.TRAINER_FACILITATOR.id;
+  const reviewer = accounts.ORG_ADMIN.id;
+  const approver = accounts.HR_MANAGER.id;
+  const instrument = randomUUID(), version = randomUUID(), approval = randomUUID();
+  const title = "Synthetic shared assessment from host review";
+  const notice = "Synthetic consent notice for the isolated rehearsal. Participation is voluntary and the response is used for a rehearsal only.";
+  const toolName = "Synthetic approved training questionnaire";
+  const supportName = "Synthetic approved access desk";
+  const dates = (await database.query<{ today: string; closes: string; due: string }>(`
+    select today::text,(today+13)::text as closes,(today+19)::text as due
+    from (select (statement_timestamp() at time zone 'Africa/Lagos')::date as today) as local_day`)).rows[0];
+
+  await database.query("insert into public.sweep_tenants(id,slug,name,sector) values($1,$2,'Synthetic host rehearsal','training')",
+    [organization, `host-${organization}`]);
+  await database.query(`insert into public.sweep_memberships(tenant_id,user_id,role) values
+    ($1,$2,'TRAINER_FACILITATOR'),($1,$3,'ORG_ADMIN'),($1,$4,'HR_MANAGER')`, [organization, author, reviewer, approver]);
+  await database.query("insert into private.sweep_host_publication_approvers(tenant_id,user_id) values($1,$2)", [organization, approver]);
+  await database.query(`insert into public.sweep_assessments(id,tenant_id,title,status,created_by_id)
+    values($1,$2,'Synthetic collection instrument','PUBLISHED',$3)`, [instrument, organization, reviewer]);
+  const stressors = buildRsuStressorReviewModule();
+  const markingItems = new Set(["marking-duty", "marking-volume-exposure", "marking-volume-impact", "marking-turnaround-exposure", "marking-turnaround-impact"]);
+  const classification = buildRsuStaffClassification({
+    review: "fixture-classification", facultyPrompt: "Choose a fictional faculty.", departmentPrompt: "Choose a fictional department.",
+    staffCategory: { prompt: "Choose a fictional staff category.", academicLabel: "Academic", nonAcademicLabel: "Non-academic" },
+    faculties: [
+      { code: "engineering", label: "Fictional Engineering", departments: [{ code: "civil", label: "Fictional Civil" }] },
+      { code: "science", label: "Fictional Science", departments: [{ code: "physics", label: "Fictional Physics" }] },
+    ],
+  });
+  const definition = { anonymousQuestionnaire: {
+    items: [
+      { code: "pulse", optionCodes: ["fixture_a", "fixture_b"], maxSelections: 1, required: true, allowedNonAnswers: ["prefer_not_to_answer"] },
+      { code: "followup", optionCodes: ["fixture_c"], maxSelections: 1, required: true, allowedNonAnswers: ["prefer_not_to_answer"],
+        when: { itemCode: "pulse", anyOf: ["fixture_b"] } },
+      ...stressors.items.filter(({ code }) => markingItems.has(code)),
+      ...classification.items,
+    ],
+    presentation: { language: "en", introduction: "Use the fictional instructions in this rehearsal.",
+      attribution: "Fictional questionnaire attribution for this rehearsal.", items: [
+      { code: "pulse", prompt: "Select a fictional answer.", options: [{ code: "fixture_a", label: "Alpha" }, { code: "fixture_b", label: "Beta" }] },
+      { code: "followup", prompt: "Select a fictional follow-up.", options: [{ code: "fixture_c", label: "Gamma" }] },
+      ...stressors.presentation.items.filter(({ code }) => markingItems.has(code)),
+      ...classification.presentationItems,
+    ], feedback: {
+      method: "complete-sum-v1", measure: "Fictional activity measure", multiplier: 4,
+      items: [{ code: "pulse", options: [{ code: "fixture_a", points: 0 }, { code: "fixture_b", points: 5 }] }],
+      interpretation: "This result describes the fictional activity measure.",
+      nextStep: "Use the directory if you want to explore support options.",
+    } },
+  } };
+  await database.query(`insert into public.sweep_assessment_versions(id,tenant_id,assessment_id,version,definition,scoring_rules,published_at,created_by_id)
+    values($1,$2,$3,1,$4,'{}',now(),$5)`, [version, organization, instrument, definition, reviewer]);
+  await database.query(`insert into private.sweep_host_tool_approvals(tenant_id,id,version_id,scenario,label,purpose,interpretation_limits,estimated_seconds,approved_by,instrument_digest)
+    select tenant_id,$1,id,'training',$2,'Synthetic rehearsal purpose','Synthetic interpretation limits',90,$3,
+      private.sweep_host_instrument_digest(definition,scoring_rules) from public.sweep_assessment_versions where tenant_id=$4 and id=$5`,
+    [approval, toolName, reviewer, organization, version]);
+
+  const [authorContext, reviewContext, approverContext, guestContext, outsiderContext] = await Promise.all([
+    browser.newContext(), browser.newContext(), browser.newContext(), browser.newContext({ viewport: { width: 390, height: 844 } }), browser.newContext(),
+  ]);
+  try {
+    const [host, adminPage, approverPage, guest, outsider] = await Promise.all([
+      authorContext.newPage(), reviewContext.newPage(), approverContext.newPage(), guestContext.newPage(), outsiderContext.newPage(),
+    ]);
+    await Promise.all([signIn(host, "TRAINER_FACILITATOR"), signIn(adminPage, "ORG_ADMIN"), signIn(approverPage, "HR_MANAGER"), signIn(outsider, "OUTSIDER")]);
+    await adminPage.goto(`/admin/support-directory?tenant=${organization}`);
+    for (const [label, value] of [
+      ["Service name", supportName],
+      ["Coverage", "Rehearsal participants"],
+      ["Eligibility", "Adults in rehearsal"],
+      ["Operating hours and response expectations", "Synthetic hours"],
+      ["How to contact this service", "Synthetic contact route"],
+      ["Contact page (optional)", "https://example.invalid/support"],
+      ["Languages (comma separated)", "en"],
+      ["Accessibility information", "Synthetic access instructions"],
+      ["Cost information; state unknown when unverified", "Unknown"],
+      ["Jurisdiction code", "NG"],
+      ["Verification source URL", "https://example.invalid/source"],
+      ["Last verified on", new Date(Date.now() - 86_400_000).toISOString().slice(0, 10)],
+      ["Review due on", dates.due],
+    ]) {
+      await adminPage.getByLabel(label, { exact: true }).fill(value);
+    }
+    await adminPage.getByLabel("I verified the service", { exact: false }).check();
+    await adminPage.getByRole("button", { name: "Save verified listing" }).click();
+    const supportListing = adminPage.getByRole("article").filter({ hasText: supportName });
+    await expect(supportListing.getByText("Current review")).toBeVisible();
+    await supportListing.getByLabel("The organization has approved these exact details", { exact: false }).check();
+    await supportListing.getByRole("button", { name: "Approve public display" }).click();
+    await expect(adminPage.getByText("Approved for public display.", { exact: true })).toBeVisible();
+
+    await host.goto(`/wellbeing-check/drafts?tenant=${organization}&context=training`);
+    await host.getByLabel("Title", { exact: true }).fill(title);
+    await host.getByLabel("Adult group label").fill("Synthetic adult group");
+    await host.getByLabel("Proposed opening date (optional)").fill(dates.today);
+    await host.getByLabel("Proposed closing date").fill(dates.closes);
+    await host.getByRole("button", { name: "Save wellbeing check draft" }).click();
+    await expect(host.getByText("Wellbeing check draft saved.")).toBeVisible();
+    const draftId = new URL(host.url()).searchParams.get("draft");
+    expect(draftId).toBeTruthy();
+    await host.getByRole("button", { name: "Save review copy" }).click();
+    await expect(host.getByText("Review copy saved.")).toBeVisible();
+    await host.getByRole("radio", { name: new RegExp(toolName) }).check();
+    await host.getByRole("button", { name: "Attach approved tool" }).click();
+    await expect(host.getByText(`${toolName} · Version 1`, { exact: true })).toBeVisible();
+    await host.getByRole("button", { name: "Record support route for this revision" }).click();
+    await expect(host.getByText("Support route recorded for this revision.", { exact: false })).toBeVisible();
+    await host.getByRole("link", { name: "Open publication review" }).click();
+    await expect(host).toHaveURL(/\/wellbeing-check\/drafts\/publication\?/);
+    const reviewPath = new URL(host.url()).pathname + new URL(host.url()).search;
+    const previewTitle = "Questionnaire and feedback preview";
+    const groupPreviewTitle = "Group report preview";
+    await host.getByText(previewTitle, { exact: true }).press("Enter");
+    await expect(host.getByText("Select a fictional follow-up.", { exact: true })).toBeVisible();
+    await expect(host.getByText("Use the fictional instructions in this rehearsal.", { exact: true })).toBeVisible();
+    await expect(host.getByText("Fictional questionnaire attribution for this rehearsal.", { exact: true })).toBeVisible();
+    await host.getByText(groupPreviewTitle, { exact: true }).press("Enter");
+    const example = host.getByRole("region", { name: "Fictional group report example" });
+    await expect(example.getByText("Entry readiness, daily pulse or exit assessment")).toBeVisible();
+    await expect(example.getByText(/fictional submissions and the RSU pilot minimum of 15/)).toBeVisible();
+    const totals = example.getByRole("table", { name: "Submission counts" });
+    await expect(totals.getByRole("row", { name: "All groups 104" })).toBeVisible();
+    await expect(totals.getByRole("row", { name: "Example group A 60" })).toBeVisible();
+    await expect(totals.getByRole("row", { name: "Example group B Withheld" })).toBeVisible();
+    await expect(totals.getByRole("row", { name: "Example group C Withheld" })).toBeVisible();
+    await expect(example.getByRole("table", { name: "Valid submissions" }).getByRole("row", { name: "All groups 84" })).toBeVisible();
+    const distribution = example.getByRole("table", { name: "Response distribution" });
+    await expect(distribution.getByRole("columnheader", { name: "Alpha" })).toHaveAttribute("lang", "en");
+    await expect(distribution.getByRole("columnheader", { name: "Beta" })).toBeVisible();
+    await expect(distribution.getByRole("row", { name: "All groups 42 42" })).toBeVisible();
+
+    const directoryLink = host.getByRole("link", { name: "Open support directory" });
+    const supportPath = await directoryLink.getAttribute("href");
+    if (!supportPath) throw new Error("The review copy has no public support directory link.");
+    await expect(directoryLink).toHaveAttribute("referrerpolicy", "no-referrer");
+    await guest.goto(supportPath);
+    await expect(guest.getByRole("heading", { name: supportName })).toBeVisible();
+    await supportListing.getByRole("button", { name: "Remove from public directory" }).click();
+    await expect(adminPage.getByText("Removed from the public directory.")).toBeVisible();
+    await host.reload();
+    await expect(host.getByText("Record a current support route for the review copy.")).toBeVisible();
+    await expect(directoryLink).toHaveCount(0);
+    await expect(host.getByRole("button", { name: "Submit for publication review" })).toBeDisabled();
+    await guest.reload();
+    await expect(guest.getByText("No current verified listings are available for this organization yet.", { exact: false })).toBeVisible();
+    await expect(guest.getByRole("heading", { name: supportName })).toHaveCount(0);
+    await supportListing.getByLabel("The organization has approved these exact details", { exact: false }).check();
+    await supportListing.getByRole("button", { name: "Approve public display" }).click();
+    await expect(adminPage.getByText("Approved for public display.", { exact: true })).toBeVisible();
+    await host.reload();
+    await expect(directoryLink).toHaveAttribute("href", supportPath);
+    await expect(host.getByRole("link", { name: "Open participant link" })).toHaveCount(0);
+    await approverPage.goto(reviewPath);
+    await expect(approverPage.getByText("This publication review is unavailable.")).toBeVisible();
+    await expect(approverPage.getByText(previewTitle, { exact: true })).toHaveCount(0);
+    await expect(approverPage.getByText(groupPreviewTitle, { exact: true })).toHaveCount(0);
+    await host.getByRole("textbox", { name: "Participant privacy notice" }).fill(notice);
+    await host.getByRole("button", { name: "Submit for publication review" }).click();
+    await expect(host.getByText("Awaiting the appointed publication approver.")).toBeVisible();
+    await outsider.goto(reviewPath);
+    await expect(outsider.getByText("This publication review is unavailable.")).toBeVisible();
+    await expect(outsider.getByText(previewTitle, { exact: true })).toHaveCount(0);
+    await expect(outsider.getByText(groupPreviewTitle, { exact: true })).toHaveCount(0);
+    await adminPage.goto(reviewPath);
+    await expect(adminPage.getByRole("button", { name: "Approve this revision" })).toHaveCount(0);
+    await approverPage.reload();
+    await expect(approverPage.getByText(notice)).toBeVisible();
+    await approverPage.getByText(previewTitle, { exact: true }).press("Enter");
+    await expect(approverPage.getByText("Select a fictional answer. · Beta", { exact: true })).toBeVisible();
+    await expect(approverPage.getByText("Beta · Points 5", { exact: true })).toBeVisible();
+    await expect(approverPage.getByRole("region", { name: "Private feedback" }).getByText("This result describes the fictional activity measure.")).toBeVisible();
+    await approverPage.getByText(groupPreviewTitle, { exact: true }).press("Enter");
+    await expect(approverPage.getByRole("region", { name: "Fictional group report example" })).toBeVisible();
+    await expect(approverPage.getByRole("link", { name: "Open participant link" })).toHaveCount(0);
+    await approverPage.getByRole("button", { name: "Approve this revision" }).click();
+    await expect(approverPage.getByText("Publication review approved.")).toBeVisible();
+    await expect(approverPage.getByRole("button", { name: "Publish shared assessment link" })).toHaveCount(0);
+    await database.query(`insert into public.sweep_rsu_pilot_drafts(tenant_id,title) values($1,'Synthetic staff worksheet')`, [organization]);
+    await database.query(`insert into public.sweep_rsu_pilot_review_copies(tenant_id,revision,title,description,opens_on,closes_on,eligibility_text,privacy_notice)
+      values($1,2,'Synthetic staff worksheet','', $2::date,$3::date+1,'Eligible adults in the rehearsal',$4)`,
+      [organization, dates.today, dates.closes, notice]);
+    await database.query(`insert into private.sweep_host_collection_clearances(tenant_id,draft_id,revision,answer_delete_on,rsu_review_revision)
+      values($1,$2,1,$3,2)`,
+      [organization, draftId, dates.due]);
+    await approverPage.reload();
+    await expect(approverPage.getByText("RSU pilot review revision on file 2", { exact: true })).toBeVisible();
+    await approverPage.getByRole("button", { name: "Publish shared assessment link" }).click();
+    const collection = approverPage.getByRole("region", { name: "Anonymous collection" });
+    const participantUrl = await collection.getByRole("link", { name: "Open participant link" }).getAttribute("href");
+    if (!participantUrl) throw new Error("The approved fixture has no participant URL.");
+    const { origin, pathname: path } = new URL(participantUrl);
+    expect(origin).toBe(surveyOrigin);
+    const reference = path.split("/").at(-1);
+    const code = await collection.locator("code").innerText();
+    const expectedQR = await QRCode.toDataURL(participantUrl, { errorCorrectionLevel: "M", margin: 4, scale: 8 });
+    await expect(collection.getByRole("img", { name: "QR code for the participant link" })).toHaveAttribute("src", expectedQR);
+    await expect(collection.locator("time")).toHaveAttribute("datetime", dates.due);
+    await expect(collection.getByRole("status").filter({ hasText: "Deletion is scheduled." })).toBeVisible();
+
+    expect((await host.request.get(path)).status()).toBe(404);
+    expect((await host.request.post(`${path}/submission`, { data: {} })).status()).toBe(404);
+    expect((await authorContext.cookies()).some(({ domain, name }) => domain === "localhost" && /^sb-.*-auth-token/.test(name))).toBe(true);
+    const staffRequest = host.waitForRequest((request) => request.url() === participantUrl);
+    expect((await host.goto(participantUrl))?.status()).toBe(200);
+    expect((await (await staffRequest).allHeaders()).cookie).toBeUndefined();
+    await expect(host.getByRole("button", { name: "Apply language" })).toHaveCount(0);
+
+    const blocked = await Promise.all(["/login", "/dashboard", "/admin", "/auth/confirm", "/api/assistant"].map((route) =>
+      guest.request.get(`${surveyOrigin}${route}`, { maxRedirects: 0 })));
+    expect(blocked.map((reply) => reply.status())).toEqual([404, 404, 404, 404, 404]);
+    expect((await guest.request.post(participantUrl, { data: {} })).status()).toBe(404);
+    expect((await guest.request.get(`${surveyOrigin}/wellbeing-check/join`, { headers: { Host: "localhost:3108" } })).status()).toBe(404);
+    await guest.goto(surveyOrigin);
+    await expect(guest).toHaveURL(`${surveyOrigin}/wellbeing-check/join`);
+    const cookieProbe = await guest.request.get(`${surveyOrigin}/wellbeing-check/join`, { headers: { Cookie: "sweep-locale=fr" } });
+    expect(cookieProbe.headers()["set-cookie"]).toBeUndefined();
+    expect(await cookieProbe.text()).toContain('<html lang="en"');
+    const robots = await guest.request.get(`${surveyOrigin}/robots.txt`);
+    expect(await robots.text()).toContain("Disallow: /");
+
+    await guest.goto(`${surveyOrigin}/wellbeing-check/join`);
+    await guest.getByLabel("Assessment code").fill(code);
+    await guest.getByRole("button", { name: "Open assessment" }).click();
+    await expect(guest).toHaveURL(participantUrl);
+    await expect(guest.getByRole("heading", { name: title })).toBeVisible();
+    await expect(approverPage.getByText("Estimated time is about 2 minutes.", { exact: true })).toBeVisible();
+    await expect(guest.getByText("Estimated time is about 2 minutes.", { exact: true })).toBeVisible();
+    await expect(guest.getByRole("button", { name: "I agree to take part" })).toHaveAccessibleDescription(
+      "Estimated time is about 2 minutes. The questions you see depend on your answers.",
+    );
+    await expect(guest.getByText(notice)).toBeVisible();
+    await expect(guest.getByText("Fictional questionnaire attribution for this rehearsal.", { exact: true })).toBeVisible();
+    await expect(guest.getByText(/RSU pilot review revision on file/)).toHaveCount(0);
+    const supportRequest = guestContext.waitForEvent("request", { predicate: (request) =>
+      request.isNavigationRequest() && new URL(request.url()).pathname.startsWith("/support/public/"),
+    });
+    const supportLink = guest.getByRole("link", { name: "Open support directory" });
+    await expect(supportLink).toHaveAccessibleDescription("Opens in a new tab.");
+    const [directory] = await Promise.all([guestContext.waitForEvent("page"), supportLink.press("Enter")]);
+    await expect(directory.getByText(supportName)).toBeVisible();
+    const supportHeaders = await (await supportRequest).allHeaders();
+    expect(new URL(directory.url()).origin).toBe(surveyOrigin);
+    expect(supportHeaders.referer).toBeUndefined();
+    expect(supportHeaders.cookie).toBeUndefined();
+    await directory.close();
+    await guest.getByRole("button", { name: "Decline and exit" }).press("Enter");
+    await expect(guest.getByRole("heading", { name: "You have left the wellbeing check." })).toBeFocused();
+    const counts = async () => (await database.query<{ answers: number; receipts: number }>(`select
+      (select count(*)::int from private.sweep_host_collection_answers where tenant_id=$1 and campaign_id=$2) as answers,
+      (select count(*)::int from private.sweep_host_collection_receipts where tenant_id=$1 and campaign_id=$2) as receipts`,
+      [organization, reference])).rows[0];
+    expect(await counts()).toEqual({ answers: 0, receipts: 0 });
+    const simulateHistoryRestore = async (privateContent: import("@playwright/test").Locator) => {
+      await guest.evaluate(() => window.dispatchEvent(new PageTransitionEvent("pagehide", { persisted: true })));
+      await expect(privateContent).toBeHidden();
+      const freshDocument = guest.waitForRequest((request) => request.isNavigationRequest() && request.url() === participantUrl);
+      await guest.evaluate(() => {
+        setTimeout(() => window.dispatchEvent(new PageTransitionEvent("pageshow", { persisted: true })), 0);
+      });
+      await freshDocument;
+      await expect(guest.getByRole("heading", { name: "Participant privacy notice" })).toBeVisible();
+    };
+
+    const guestLoad = await guest.goto(participantUrl);
+    expect(guestLoad?.headers()["cache-control"]).toContain("no-store");
+    expect(guestLoad?.headers()["set-cookie"]).toBeUndefined();
+    await guest.setViewportSize({ width: 320, height: 812 });
+    await guest.getByRole("button", { name: "I agree to take part" }).press("Enter");
+    const originalAnswer = guest.getByRole("group", { name: "Select a fictional answer." }).getByRole("radio", { name: "Alpha" });
+    await originalAnswer.check();
+    await simulateHistoryRestore(guest.getByRole("heading", { name: "Wellbeing check questions" }));
+    expect(await counts()).toEqual({ answers: 0, receipts: 0 });
+    await guest.getByRole("button", { name: "I agree to take part" }).press("Enter");
+    await expect(originalAnswer).not.toBeChecked();
+    await expect(guest.getByRole("heading", { name: "Wellbeing check questions" })).toBeFocused();
+    await expect(guest.getByText("Use the fictional instructions in this rehearsal.", { exact: true })).toBeVisible();
+    const submit = guest.getByRole("button", { name: "Submit responses" });
+    const firstQuestion = guest.getByRole("group", { name: "Select a fictional answer." });
+    await submit.press("Enter");
+    await expect(firstQuestion).toBeFocused();
+    await expect(firstQuestion).toHaveCSS("outline-width", "2px");
+    await expect(firstQuestion).toHaveAccessibleDescription(/Answer this question or choose an available skip option/);
+    await expect(firstQuestion).toHaveAttribute("aria-invalid", "true");
+    await guest.keyboard.press("Tab");
+    await expect(firstQuestion.getByRole("radio", { name: "Alpha" })).toBeFocused();
+    const firstChoice = await firstQuestion.locator("label").first().boundingBox();
+    expect(firstChoice?.height).toBeGreaterThanOrEqual(44);
+    await guest.keyboard.press("Space");
+    await expect(firstQuestion).not.toHaveAttribute("aria-invalid", "true");
+    await expect(guest.getByText("Select a fictional follow-up.")).toHaveCount(0);
+    const markingDuty = guest.getByRole("group", { name: "In the past four weeks, did your RSU duties include marking or grading student work?" });
+    const markingVolume = guest.getByRole("group", { name: /receive more scripts to mark/ });
+    const markingTurnaround = guest.getByRole("group", { name: /receive too little time to return a set of marked scripts/ });
+    const impact = guest.getByRole("group", { name: "When this happened, how much did it affect your wellbeing?" });
+    await expect(markingVolume).toHaveCount(0);
+    await markingDuty.getByRole("radio", { name: "Yes" }).check();
+    await expect(markingVolume).toBeVisible();
+    await expect(markingTurnaround).toBeVisible();
+    await markingVolume.getByRole("radio", { name: "Rarely" }).check();
+    await impact.getByRole("radio", { name: "Not at all" }).check();
+    await markingDuty.getByRole("radio", { name: "No" }).check();
+    await expect(markingVolume).toHaveCount(0);
+    await expect(markingTurnaround).toHaveCount(0);
+    await expect(impact).toHaveCount(0);
+    const faculty = guest.getByRole("group", { name: "Choose a fictional faculty." });
+    const department = guest.getByRole("group", { name: "Choose a fictional department." });
+    await expect(department).toHaveCount(0);
+    await faculty.getByRole("radio", { name: "Fictional Engineering" }).check();
+    await expect(department.getByRole("radio", { name: "Fictional Physics" })).toHaveCount(0);
+    await department.getByRole("radio", { name: "Fictional Civil" }).check();
+    await faculty.getByRole("radio", { name: "Fictional Science" }).check();
+    await expect(department.getByRole("radio", { name: "Fictional Civil" })).toHaveCount(0);
+    await department.getByRole("radio", { name: "Fictional Physics" }).check();
+    await guest.getByRole("group", { name: "Choose a fictional staff category." })
+      .getByRole("button", { name: "Prefer not to answer" }).press("Space");
+    await guest.getByRole("radio", { name: "Beta" }).check();
+    const conditionalQuestion = guest.getByRole("group", { name: "Select a fictional follow-up." });
+    await submit.press("Enter");
+    await expect(conditionalQuestion).toBeFocused();
+    await expect(conditionalQuestion).toHaveAccessibleDescription(/Answer this question or choose an available skip option/);
+    expect(await counts()).toEqual({ answers: 0, receipts: 0 });
+    await conditionalQuestion.getByRole("button", { name: "Prefer not to answer" }).press("Space");
+    expect(await guest.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth)).toBe(true);
+    const submitPath = `${path}/submission`;
+    const submitRoute = `**${submitPath}`;
+    const retryButton = guest.getByRole("button", { name: "Try again" });
+    let offlineBody: string | null = null;
+    await guestContext.setOffline(true);
+    try {
+      const failedSend = guest.waitForEvent("requestfailed", (request) => request.url().endsWith(submitPath));
+      await submit.press("Enter");
+      offlineBody = (await failedSend).postData();
+      expect(offlineBody).toBeTruthy();
+      await expect(guest.getByRole("main").getByRole("alert")).toContainText("You can retry these same responses.");
+      await expect(retryButton).toBeFocused();
+      await expect(guest.getByRole("heading", { name: "Your responses were submitted." })).toHaveCount(0);
+      expect(await counts()).toEqual({ answers: 0, receipts: 0 });
+      expect(await guest.evaluate(() => [localStorage.length, sessionStorage.length])).toEqual([0, 0]);
+    } finally {
+      await guestContext.setOffline(false);
+    }
+    await expect(retryButton).toBeFocused();
+    expect(await counts()).toEqual({ answers: 0, receipts: 0 });
+
+    let body: string | null = null;
+    let firstStatus = 0;
+    let stalledRequest: import("@playwright/test").Request | undefined;
+    let releaseResponse = () => {};
+    const responseGate = new Promise<void>((resolve) => { releaseResponse = resolve; });
+    const stalledAcknowledgement = async (route: import("@playwright/test").Route) => {
+      stalledRequest = route.request();
+      body = stalledRequest.postData();
+      const delivered = await route.fetch();
+      firstStatus = delivered.status();
+      await responseGate;
+    };
+    await guest.route(submitRoute, stalledAcknowledgement);
+    try {
+      await retryButton.press("Enter");
+      await expect(guest.getByRole("main").getByRole("status")).toHaveText("Submitting responses");
+      await expect(submit).toBeFocused();
+      await expect(submit).toHaveAttribute("aria-disabled", "true");
+      await expect.poll(() => firstStatus).toBe(200);
+      expect(await counts()).toEqual({ answers: 1, receipts: 1 });
+      await expect(guest.getByRole("main").getByRole("alert")).toContainText("You can retry these same responses.", { timeout: 40_000 });
+      await expect(retryButton).toBeFocused();
+      await expect(guest.getByRole("heading", { name: "Your responses were submitted." })).toHaveCount(0);
+      await expect.poll(() => stalledRequest?.failure()?.errorText).toBe("net::ERR_ABORTED");
+    } finally {
+      releaseResponse();
+      await guest.unroute(submitRoute, stalledAcknowledgement);
+    }
+    await expect(guest.getByRole("main").getByRole("alert")).toContainText("You can retry these same responses.");
+    expect(firstStatus).toBe(200);
+    expect(body).toBe(offlineBody);
+    expect(body).toContain('"itemCode":"marking-duty"');
+    expect(body).not.toMatch(/marking-(?:volume|turnaround)-(?:exposure|impact)/);
+    expect(body).toContain('"itemCode":"rsu-dept-science"');
+    expect(body).not.toContain('"itemCode":"rsu-dept-engineering"');
+    expect(await counts()).toEqual({ answers: 1, receipts: 1 });
+    const retry = guest.waitForRequest((request) => request.url().endsWith(submitPath));
+    await expect(retryButton).toBeFocused();
+    await retryButton.press("Enter");
+    const request = await retry;
+    expect(request.postData()).toBe(body);
+    expect((await request.allHeaders()).cookie).toBeUndefined();
+    await expect(guest.getByRole("heading", { name: "Your responses were submitted." })).toBeFocused();
+    const feedback = guest.getByRole("region", { name: "Private feedback" });
+    await expect(feedback.getByText("Fictional activity measure", { exact: true })).toBeVisible();
+    await expect(feedback.getByText("20 / 20", { exact: true })).toBeVisible();
+    await expect(feedback.getByText("This result describes the fictional activity measure.")).toBeVisible();
+    await expect(guest.getByRole("link", { name: "Open support directory" })).toBeVisible();
+    expect(await counts()).toEqual({ answers: 1, receipts: 1 });
+    expect(await guestContext.cookies()).toEqual([]);
+    expect(await guest.evaluate(() => [localStorage.length, sessionStorage.length])).toEqual([0, 0]);
+    await simulateHistoryRestore(feedback);
+    await expect(feedback).toHaveCount(0);
+    await guest.getByRole("button", { name: "I agree to take part" }).click();
+    await guest.getByRole("group", { name: "Select a fictional answer." }).getByRole("button", { name: "Prefer not to answer" }).click();
+
+    await adminPage.goto(reviewPath);
+    const operatorCollection = adminPage.getByRole("region", { name: "Anonymous collection" });
+    await operatorCollection.getByText("Pause collection", { exact: true }).click();
+    await operatorCollection.getByRole("button", { name: "Confirm pause" }).click();
+    await expect(operatorCollection.getByText("This collection is paused.", { exact: true })).toBeVisible();
+    await expect(operatorCollection.getByRole("link", { name: "Open participant link" })).toHaveCount(0);
+    await expect(operatorCollection.getByText("Resume collection", { exact: true })).toHaveCount(0);
+    await expect(operatorCollection.locator("time")).toHaveAttribute("datetime", dates.due);
+
+    await guest.getByRole("button", { name: "Submit responses" }).click();
+    await expect(guest.getByRole("main").getByRole("alert")).toContainText("This attempt could not be accepted.");
+    const replay = () => guest.request.post(`${surveyOrigin}${submitPath}`, { data: body, headers: { "Content-Type": "application/json" } });
+    expect((await replay()).status()).toBe(404);
+    expect(await counts()).toEqual({ answers: 1, receipts: 1 });
+    await guest.goto(participantUrl);
+    await expect(guest.getByRole("heading", { name: "This wellbeing check is unavailable." })).toBeVisible();
+    await guest.goto(`${surveyOrigin}/wellbeing-check/join`);
+    await guest.getByLabel("Assessment code").fill(code);
+    await guest.getByRole("button", { name: "Open assessment" }).click();
+    await expect(guest.getByRole("main").getByRole("alert")).toContainText("This assessment code is unavailable.");
+
+    await approverPage.reload();
+    await expect(collection.getByText("This collection is paused.", { exact: true })).toBeVisible();
+    await collection.getByText("Resume collection", { exact: true }).click();
+    await collection.getByRole("button", { name: "Confirm recovery and resume" }).click();
+    await expect(collection.getByRole("link", { name: "Open participant link" })).toHaveAttribute("href", participantUrl);
+    await expect(collection.locator("time")).toHaveAttribute("datetime", dates.due);
+    expect((await replay()).status()).toBe(200);
+    expect(await counts()).toEqual({ answers: 1, receipts: 1 });
+    await guest.getByLabel("Assessment code").fill(code);
+    await guest.getByRole("button", { name: "Open assessment" }).click();
+    await expect(guest).toHaveURL(participantUrl);
+    await guest.getByRole("button", { name: "I agree to take part" }).click();
+    await guest.getByRole("group", { name: "Select a fictional answer." }).getByRole("button", { name: "Prefer not to answer" }).click();
+    await guest.getByRole("button", { name: "Submit responses" }).click();
+    await expect(feedback.getByText("A score requires an answer to every question in this measure.")).toBeVisible();
+    await expect(feedback.getByText("This result describes the fictional activity measure.")).toHaveCount(0);
+    await feedback.getByRole("button", { name: "Clear feedback" }).click();
+    await expect(feedback).toHaveCount(0);
+    await expect(guest.getByRole("heading", { name: "Your responses were submitted." })).toBeFocused();
+    expect(await counts()).toEqual({ answers: 2, receipts: 2 });
+
+    await collection.getByText("Close this collection", { exact: true }).click();
+    await collection.getByRole("button", { name: "Confirm closure" }).click();
+    await expect(collection.getByText("This collection is closed.")).toBeVisible();
+    const closed = await database.query<{ deletion_date: string }>(`select
+      ((closed_at at time zone 'Africa/Lagos')::date + 6)::text as deletion_date
+      from private.sweep_host_collections where tenant_id=$1 and reference=$2`, [organization, reference]);
+    const earlyDue = closed.rows[0].deletion_date;
+    expect(earlyDue < dates.due).toBe(true);
+    await expect(collection.locator("time")).toHaveAttribute("datetime", earlyDue);
+    await guest.goto(participantUrl);
+    await expect(guest.getByRole("heading", { name: "This wellbeing check is unavailable." })).toBeVisible();
+    await expect(guest.getByRole("button", { name: "I agree to take part" })).toHaveCount(0);
+    const closedDirectoryRequest = guestContext.waitForEvent("request", { predicate: (request) =>
+      request.isNavigationRequest() && new URL(request.url()).pathname.startsWith("/support/public/"),
+    });
+    const [closedDirectory] = await Promise.all([
+      guestContext.waitForEvent("page"), guest.getByRole("link", { name: "Open support directory" }).press("Enter"),
+    ]);
+    await expect(closedDirectory.getByRole("heading", { name: supportName })).toBeVisible();
+    const closedDirectoryHeaders = await (await closedDirectoryRequest).allHeaders();
+    expect(closedDirectoryHeaders.referer).toBeUndefined();
+    expect(closedDirectoryHeaders.cookie).toBeUndefined();
+    await closedDirectory.close();
+    await guest.goto(`${surveyOrigin}/wellbeing-check/join`);
+    await guest.getByLabel("Assessment code").fill(code);
+    await guest.getByRole("button", { name: "Open assessment" }).click();
+    await expect(guest.getByRole("main").getByRole("alert")).toContainText("This assessment code is unavailable.");
+    expect((await guest.request.post(`${surveyOrigin}${submitPath}`, { data: body, headers: { "Content-Type": "application/json" } })).status()).toBe(404);
+    expect(await counts()).toEqual({ answers: 2, receipts: 2 });
+
+    // In the disposable database, make the early-close deadline due without waiting six days.
+    await database.query(`update private.sweep_host_collections set closed_at=closed_at-interval '6 days'
+      where tenant_id=$1 and reference=$2`, [organization, reference]);
+    await approverPage.reload();
+    await expect(collection.getByRole("status").filter({ hasText: "Deletion is due. Check the scheduled run." })).toBeVisible();
+    await expect(collection.getByText("Deletion job recorded completion")).toHaveCount(0);
+    const retentionRun = await database.query<{ processed: number }>("select private.sweep_run_host_collection_retention() as processed");
+    expect(retentionRun.rows[0].processed).toBeGreaterThanOrEqual(1);
+    expect(await counts()).toEqual({ answers: 0, receipts: 0 });
+    await approverPage.reload();
+    await expect(collection.getByText("Deletion job recorded completion")).toBeVisible();
+    await expect(collection.getByRole("status").filter({ hasText: "The active database has cleared answers and retry receipts." })).toBeVisible();
+    const completion = await collection.locator("time").last().getAttribute("datetime");
+    await database.query(`insert into private.sweep_host_collection_receipts (tenant_id,campaign_id,locator,comparison)
+      values ($1,$2,sha256(convert_to('synthetic restored locator','UTF8')),sha256(convert_to('synthetic restored comparison','UTF8')))`, [organization, reference]);
+    await approverPage.reload();
+    await expect(collection.getByRole("status").filter({ hasText: "The active database deletion could not be verified." })).toBeVisible();
+    await database.query("select private.sweep_run_host_collection_retention()");
+    expect(await counts()).toEqual({ answers: 0, receipts: 0 });
+    await approverPage.reload();
+    await expect(collection.getByRole("status").filter({ hasText: "The active database has cleared answers and retry receipts." })).toBeVisible();
+    await expect(collection.locator("time").last()).toHaveAttribute("datetime", completion!);
+    await outsider.reload();
+    await expect(outsider.getByText("Active database deletion status")).toHaveCount(0);
+    await adminPage.goto(`/admin/support-directory?tenant=${organization}`);
+    await supportListing.getByRole("button", { name: "Remove from public directory" }).click();
+    await expect(adminPage.getByText("Removed from the public directory.")).toBeVisible();
+    await guest.goto(participantUrl);
+    await expect(guest.getByRole("link", { name: "Open support directory" })).toHaveCount(0);
+  } finally {
+    await Promise.all([authorContext.close(), reviewContext.close(), approverContext.close(), guestContext.close(), outsiderContext.close()]);
   }
 });

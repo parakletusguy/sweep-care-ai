@@ -55,7 +55,7 @@ export default async function RsuReportReviewPage({ params, searchParams }: {
               </div>
             </dl>
           </section>
-          <RsuReportTables body={data.body} locale={locale} t={t} />
+          <RsuReportTables body={data.body} groupLabels={data.groupLabels} locale={locale} t={t} />
           <DisclosureReview status={status.success ? status.data : null} tenantId={data.tenantId}
             snapshotId={data.snapshotId} result={decision} t={t} />
           <SponsorSignoff status={sponsor.success ? sponsor.data : null} tenantId={data.tenantId}

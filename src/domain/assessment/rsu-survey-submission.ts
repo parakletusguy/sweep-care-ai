@@ -120,7 +120,7 @@ export function prepareRsuQuestionnaire(expected: unknown) {
   return {
     noticeVersion,
     questionnaireVersion,
-    items: items.map(({ code, optionCodes, maxSelections }) => ({ code, optionCodes: [...optionCodes], maxSelections })),
+    items: structuredClone(items),
     validateRequest(payload: unknown): SubmissionResult {
       const parsed = submissionSchema.safeParse(payload);
       if (!parsed.success) return { ok: false, reason: "invalid_submission" };

@@ -47,7 +47,7 @@ begin
     values (v_tenant,v_snapshot,1,gen_random_uuid(),'test-notice','test-questionnaire','test-policy',v_body);
   insert into private.sweep_rsu_report_signoffs(tenant_id,snapshot_id,sponsor_id) values (v_tenant,v_snapshot,v_sponsor);
   insert into private.sweep_rsu_release_manifests(tenant_id,id,snapshot_id,opened_on,closed_on,population_version,expires_at,audience,findings)
-  select v_tenant, fixture.id, v_snapshot, date '2025-01-01', date '2025-02-01', 'test-staff', fixture.expires_at, fixture.audience, fixture.findings
+  select v_tenant, fixture.id, v_snapshot, date '2025-02-01', date '2025-02-01', 'test-staff', fixture.expires_at, fixture.audience, fixture.findings
   from (values
     (v_manifest, now() + interval '1 day', v_audience, v_visible),
     (v_hidden_manifest, now() + interval '1 day', v_audience, jsonb_set(v_visible,'{0,scope}','{"scope":"faculty","facultyCode":"small"}')),
@@ -96,7 +96,10 @@ begin
   end if;
   perform set_config('request.jwt.claims',jsonb_build_object('sub',v_reader)::text,true);
   v_report := private.sweep_read_rsu_distributed_report(v_tenant,v_snapshot);
-  if v_report -> 'body' is distinct from v_body or v_report ? 'audience'
+  if v_report -> 'body' is distinct from v_body or v_report ? 'audience' or v_report ? 'findings'
+    or v_report -> 'groupLabels' is distinct from '[]'::jsonb
+    or v_report -> 'collection' is distinct from jsonb_build_object('openedOn', '2025-02-01',
+      'closedOn', '2025-02-01', 'populationVersion', 'test-staff')
     or not exists (select 1 from private.sweep_rsu_released_findings where tenant_id = v_tenant and snapshot_id = v_snapshot
       and finding_code = 'workload-high' and valid_submissions = 35 and abs(baseline_value - (20.0 / 35 * 100)) < 0.000001)
     or not exists (select 1 from private.sweep_rsu_report_release_audience where tenant_id = v_tenant and snapshot_id = v_snapshot

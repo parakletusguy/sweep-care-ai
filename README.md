@@ -16,7 +16,7 @@
 
 The live application is at [careai.sweepacademy.org](https://careai.sweepacademy.org). See [the completion report](docs/COMPLETION_PLAN.md) for verified delivery and outstanding dependencies. The architecture and product principles below describe the intended platform; they are not evidence that every PRD capability is connected in production. In-memory domain engines are not substitutes for persisted workflows.
 
-The proposed RSU adult staff pilot is scoped by the root-level [developer specification](./SweepCare_AI_Developer_Specification.docx). Use the [phased implementation plan](./IMPLEMENTATION_PLAN.md) for the repository assessment and execution status. The PRD remains the platform-wide requirements and safety baseline; conflicts require an approved product decision before implementation.
+The [developer specification](./SweepCare_AI_Developer_Specification.docx) defines the proposed RSU adult staff pilot. The [v2 workflow addendum](./SweepCare_AI_Developer_Workflow_Update_v2.docx) updates public navigation and campaign entry and adds the Senate, community, programme and climate-resource workflows. The [phased implementation plan](./IMPLEMENTATION_PLAN.md) tracks both. The PRD remains the platform-wide requirements and safety baseline. Conflicts require an approved product decision before implementation.
 
 The current release is adults-only, uses identified custom numeric check-ins, and provides a guided source-based conversation rather than an external generative model. Enterprise providers are not connected. Population reports are unavailable; no sample figures or simulated exports are presented as real outcomes. Interface translations do not validate or translate assessment instruments.
 
@@ -182,7 +182,7 @@ npm test
 
 ### Isolated browser and database tests
 
-With Docker running, use `npx supabase start`, `npx playwright install chromium`, then `npm run test:e2e`. The runner refuses remote targets, rehearses the transactional SQL security tests, builds against local Supabase, and exercises actual authenticated browser workflows. Test fixtures are synthetic and local only. The GitHub browser workflow creates a disposable stack and needs no production secrets.
+With Docker running, use `npx supabase start`, `npx playwright install chromium`, then `npm run test:e2e`. The runner refuses remote targets, rehearses the transactional SQL security tests, and builds against local Supabase. Playwright starts the workspace on `localhost:3107` and the survey on `127.0.0.1:3108` to exercise both the authenticated workflow and the anonymous hostname boundary. Test fixtures are synthetic and local only. The GitHub browser workflow creates a disposable stack and needs no production secrets.
 
 Browser traces and videos are disabled so one-time sign-in tokens are not retained in test artifacts. A deliberately empty seed file prevents fabricated clinical content or default privileged accounts.
 

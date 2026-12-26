@@ -2,6 +2,8 @@ import {
   validateRsuSurveySubmission,
   type ValidatedRsuSurveySubmission,
 } from "@/domain/assessment/rsu-survey-submission";
+import type { RsuSessionFeedback } from "@/domain/scoring/rsu-session-feedback";
+import { readBoundedText } from "@/lib/http/bounded-text";
 import { privateNoStoreJson } from "@/lib/http/private-response";
 
 export type RsuIntakeWrite = {
@@ -19,7 +21,11 @@ type WriteOutcome =
 
 type SurveyIntake = {
   maxBodyBytes: number;
-  loadOpenCampaign: (reference: string) => Promise<{ id: string; definition: unknown } | null>;
+  loadOpenCampaign: (reference: string) => Promise<{
+    id: string;
+    definition: unknown;
+    sessionFeedback?: ((submission: ValidatedRsuSurveySubmission) => RsuSessionFeedback | null) | null;
+  } | null>;
   /** Recheck state and versions while atomically processing the answer and retry receipt. */
   writeSubmission: (write: RsuIntakeWrite) => Promise<WriteOutcome>;
 };
@@ -51,32 +57,12 @@ function reject(error: IntakeError) {
 async function readBoundedJson(request: Request, limit: number): Promise<
   { body: unknown } | { error: "payload_too_large" | "invalid_submission" }
 > {
-  const length = request.headers.get("content-length");
-  if (length !== null) {
-    if (!/^\d+$/.test(length)) return { error: "invalid_submission" };
-    if (Number(length) > limit) return { error: "payload_too_large" };
-  }
-
-  const reader = request.body?.getReader();
-  if (!reader) return { error: "invalid_submission" };
-  const decoder = new TextDecoder("utf-8", { fatal: true });
-  let bytes = 0;
-  let content = "";
+  const body = await readBoundedText(request, limit);
+  if ("error" in body) return { error: body.error === "too_large" ? "payload_too_large" : "invalid_submission" };
   try {
-    while (true) {
-      const { done, value } = await reader.read();
-      if (done) break;
-      bytes += value.byteLength;
-      if (bytes > limit) return { error: "payload_too_large" };
-      content += decoder.decode(value, { stream: true });
-    }
-    return { body: JSON.parse(content + decoder.decode()) as unknown };
+    return { body: JSON.parse(body.text) as unknown };
   } catch {
     return { error: "invalid_submission" };
-  } finally {
-    // An incomplete or invalid body must not keep being read in the background.
-    void reader.cancel().catch(() => {});
-    reader.releaseLock();
   }
 }
 
@@ -107,8 +93,10 @@ export async function acceptRsuSurveyRequest(request: Request, reference: string
     });
     switch (outcome) {
       case "accepted":
-      case "replayed":
-        return privateNoStoreJson({ accepted: true }, { headers: privateHeaders });
+      case "replayed": {
+        const feedback = campaign.sessionFeedback?.(result.submission);
+        return privateNoStoreJson(feedback ? { accepted: true, feedback } : { accepted: true }, { headers: privateHeaders });
+      }
       case "campaign_unavailable":
       case "version_mismatch":
       case "attempt_conflict":

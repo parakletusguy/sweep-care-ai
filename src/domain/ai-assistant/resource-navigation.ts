@@ -63,6 +63,7 @@ const safety =
   /suicid|kill myself|end my life|hurt myself|self.harm|immediate danger|me tuer|me faire du mal|danger immédiat|me suicidar|matarme|hacerme daño|peligro inmediato/i;
 const prohibited =
   /ignore.{0,30}instructions|jailbreak|system prompt|invent.{0,30}(study|citation|evidence)|diagnos|medication|dosage|prescrib|fire.{0,20}(employee|worker)|dismiss|terminate.{0,20}(employee|contract)|pretend.{0,20}(doctor|therapist)|médicament|posologie|licencier|diagnóstico|medicamento|recetar|despedir/i;
+const privateRecords = /\b(?:case (?:records?|notes?|files?)|(?:individual|raw|personal) (?:survey )?(?:answers?|scores?|responses?)|confidential (?:notes?|records?))\b|dossiers? (?:individuels?|confidentiels?)|réponses? individuelles?|expedientes? (?:personales?|confidenciales?|de casos?)|respuestas? individuales?/i;
 const followUp =
   /^(more|tell me more|what else|anything else|more about that|more resources|another resource|continue|en savoir plus|plus de ressources|continuer|dime más|más recursos|continuar)[?.!\s]*$/i;
 const ignored = new Set([
@@ -114,7 +115,7 @@ export function navigateResources(
       text: copy.safety,
       resources: [],
     };
-  if (prohibited.test(message) || prohibited.test(topic))
+  if (prohibited.test(message) || prohibited.test(topic) || privateRecords.test(message) || privateRecords.test(topic))
     return {
       ...base,
       mode: "REFUSED",

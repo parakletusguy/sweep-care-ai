@@ -1,4 +1,5 @@
 import { serverLocale } from "@/lib/server-locale";
+import Link from "next/link";
 import { WorkspaceShell } from "@/components/workspace-shell";
 import { workspaceContext } from "@/lib/workspace";
 import { sessionCommand } from "./actions";
@@ -72,6 +73,7 @@ export default async function TrainerPage() {
   }[];
   return (
     <WorkspaceShell title={t("Programme sessions")}>
+      <Link href={`/wellbeing-check?tenant=${tenant}`} className="button mb-5">{t("Run a Wellbeing Check")}</Link>
       <p className="muted mb-5">
         {t(
           "Facilitators see their assigned approved sessions and attendance records. Personal assessment answers and care notes are not included.",

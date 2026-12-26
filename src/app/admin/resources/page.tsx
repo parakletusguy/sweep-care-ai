@@ -3,6 +3,8 @@ import { revalidatePath } from "next/cache";
 import Link from "next/link";
 import { z } from "zod";
 import { WorkspaceShell } from "@/components/workspace-shell";
+import { climateAudience } from "@/lib/climate-library";
+import { programmeAudience } from "@/app/reports/actions/action-data";
 import { workspaceContext, requireRole } from "@/lib/workspace";
 import { rsuStarterResources } from "./rsu-starter-resources";
 
@@ -92,6 +94,8 @@ async function withdrawResource(form: FormData) {
     .update({ is_active: false })
     .eq("tenant_id", tenantId)
     .eq("id", resourceId)
+    .not("audience", "cs", `{${climateAudience}}`)
+    .not("audience", "cs", `{${programmeAudience}}`)
     .eq("is_active", true)
     .select("id")
     .maybeSingle();
@@ -122,12 +126,15 @@ export default async function ResourcePage({
       "id,title,url,excerpt,query_variants,audience,language_code,jurisdiction_code,approved_at,review_due_on,referral_instructions,is_active",
     )
     .eq("tenant_id", membership.tenant_id)
+    .not("audience", "cs", `{${climateAudience}}`)
+    .not("audience", "cs", `{${programmeAudience}}`)
     .order("approved_at", { ascending: false });
   if (error) throw new Error("Unable to load approved resources.");
   const today = new Date().toISOString().slice(0, 10);
   const selected = rsuStarterResources.find((resource) => resource.id === starter);
   return (
-    <WorkspaceShell title={t("Approved resources")}>
+    <WorkspaceShell title={t("Approved resources")} supportTenant={membership.tenant_id}>
+      <Link href={`/admin/resources/programmes?tenant=${membership.tenant_id}`} className="mb-4 inline-flex min-h-11 items-center text-teal-800 underline">{t("Review programme options")}</Link>
       {(starter === "rsu" || selected) && (
         <section className="panel mb-6 space-y-2" aria-labelledby="rsu-starter-resources">
           <h2 className="text-xl font-semibold" id="rsu-starter-resources">{t("RSU Wellbeing Guide starter sources")}</h2>

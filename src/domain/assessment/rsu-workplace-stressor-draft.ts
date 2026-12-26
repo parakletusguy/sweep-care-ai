@@ -3,7 +3,7 @@ import type { RsuSurveyItemDefinition } from "./rsu-survey-submission";
 
 /** English review copy. Release configuration must supply an institutionally approved version. */
 export const rsuWorkplaceStressorDraft = {
-  version: "rsu-workplace-stressors-draft-v1",
+  version: "rsu-workplace-stressors-draft-v2",
   state: "DRAFT",
   language: "en",
   audience: "Eligible adult academic and non-academic staff at RSU",
@@ -28,13 +28,18 @@ export const rsuWorkplaceStressorDraft = {
     not_applicable: "Not applicable",
     prefer_not_to_answer: "Prefer not to answer",
   },
+  markingDuty: {
+    code: "marking-duty",
+    prompt: "In the past four weeks, did your RSU duties include marking or grading student work?",
+    options: [{ code: "yes", label: "Yes" }, { code: "no", label: "No" }],
+  },
   topics: [
     { code: "duties", event: "have more duties than you could reasonably complete in your working hours" },
     { code: "staffing", event: "work with fewer staff than were needed for the work" },
     { code: "overlapping-deadlines", event: "have important tasks due at the same time" },
     { code: "after-hours", event: "have to work outside your usual working hours" },
-    { code: "marking-volume", event: "receive more scripts to mark than you could reasonably complete in the time available" },
-    { code: "marking-turnaround", event: "receive too little time to return a set of marked scripts" },
+    { code: "marking-volume", event: "receive more scripts to mark than you could reasonably complete in the time available", requiresMarking: true },
+    { code: "marking-turnaround", event: "receive too little time to return a set of marked scripts", requiresMarking: true },
     { code: "class-size", event: "teach a class with more students than you could reasonably support" },
     { code: "training-length", event: "attend a work-related training session that ran longer than you could comfortably take part in" },
     { code: "training-breaks", event: "attend work-related training without enough breaks" },
@@ -78,31 +83,40 @@ export const rsuWorkplaceStressorDraft = {
   },
 } as const;
 
-const validExposureOptions = rsuWorkplaceStressorDraft.exposureOptions.map(({ code }) => code);
-const reportedExposureOptions = validExposureOptions.filter((code) => code !== "never");
+const draft = rsuWorkplaceStressorDraft;
+type ReviewOption = { code: string; label: string };
+type ReviewQuestion = { code: string; prompt: string; options: readonly ReviewOption[] };
 
 /** Supply the proposed intake definitions and separate disclosure-review metrics for this draft. */
 export function buildRsuStressorReviewModule() {
-  const items = rsuWorkplaceStressorDraft.topics.flatMap<RsuSurveyItemDefinition>(({ code }) => {
-    const exposure = `${code}-exposure`;
-    return [
-      { code: exposure, optionCodes: [...validExposureOptions], maxSelections: 1, required: false,
-        allowedNonAnswers: ["skipped", "not_applicable", "prefer_not_to_answer"] },
-      { code: `${code}-impact`, optionCodes: rsuWorkplaceStressorDraft.impactOptions.map((option) => option.code),
-        maxSelections: 1, required: false, allowedNonAnswers: ["skipped", "prefer_not_to_answer"],
-        when: { itemCode: exposure, anyOf: [...reportedExposureOptions] } },
-    ];
-  });
-  items.push({ code: rsuWorkplaceStressorDraft.changePriority.code,
-    optionCodes: rsuWorkplaceStressorDraft.changePriority.options.map(({ code }) => code),
-    maxSelections: 1, required: false, allowedNonAnswers: ["skipped", "prefer_not_to_answer"] });
+  const reportedExposureOptions = draft.exposureOptions.map(({ code }) => code).filter((code) => code !== "never");
+  const markingRequired = { itemCode: draft.markingDuty.code, anyOf: ["yes"] };
+  const items: RsuSurveyItemDefinition[] = [];
+  const presentationItems: ReviewQuestion[] = [];
+  function addItem({ code, prompt, options }: ReviewQuestion,
+    allowedNonAnswers: RsuSurveyItemDefinition["allowedNonAnswers"], when?: RsuSurveyItemDefinition["when"]) {
+    items.push({ code, optionCodes: options.map((option) => option.code), maxSelections: 1, required: false,
+      allowedNonAnswers, ...(when && { when }) });
+    presentationItems.push({ code, prompt, options });
+  }
 
-  const metrics = rsuWorkplaceStressorDraft.topics.flatMap<RsuReportPolicy["metrics"][number]>(({ code }) => {
-    const exposure = `${code}-exposure`;
-    const impact = `${code}-impact`;
+  addItem(draft.markingDuty, ["skipped", "prefer_not_to_answer"]);
+  for (const topic of draft.topics) {
+    const exposure = `${topic.code}-exposure`;
+    addItem({ code: exposure, prompt: `${draft.exposureStem} ${topic.event}?`, options: draft.exposureOptions },
+      ["skipped", "not_applicable", "prefer_not_to_answer"], "requiresMarking" in topic ? markingRequired : undefined);
+    addItem({ code: `${topic.code}-impact`, prompt: draft.impactPrompt, options: draft.impactOptions },
+      ["skipped", "prefer_not_to_answer"], { itemCode: exposure, anyOf: reportedExposureOptions });
+  }
+  addItem(draft.changePriority, ["skipped", "prefer_not_to_answer"]);
+
+  const metrics = draft.topics.flatMap<RsuReportPolicy["metrics"][number]>((topic) => {
+    const exposure = `${topic.code}-exposure`;
+    const impact = `${topic.code}-impact`;
+    const duties = "requiresMarking" in topic ? [markingRequired] : [];
     return [{
       code: exposure,
-      allOf: [{ itemCode: exposure }],
+      allOf: [...duties, { itemCode: exposure }],
       distribution: { itemCode: exposure, categories: [
         { code: "never", optionCodes: ["never"] },
         { code: "rarely-or-sometimes", optionCodes: ["rarely", "sometimes"] },
@@ -110,7 +124,7 @@ export function buildRsuStressorReviewModule() {
       ] },
     }, {
       code: impact,
-      allOf: [{ itemCode: exposure, anyOf: [...reportedExposureOptions] }, { itemCode: impact }],
+      allOf: [...duties, { itemCode: exposure, anyOf: reportedExposureOptions }, { itemCode: impact }],
       distribution: { itemCode: impact, categories: [
         { code: "not-at-all", optionCodes: ["not-at-all"] },
         { code: "a-little-or-moderately", optionCodes: ["a-little", "moderately"] },
@@ -118,5 +132,5 @@ export function buildRsuStressorReviewModule() {
       ] },
     }];
   });
-  return { items, metrics };
+  return { items, presentation: { language: draft.language, items: presentationItems }, metrics };
 }

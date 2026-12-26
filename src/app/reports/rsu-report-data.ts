@@ -63,6 +63,10 @@ const aggregateSnapshot = z.object({
   noticeVersion: code,
   questionnaireVersion: code,
   policyVersion: code,
+  groupLabels: z.array(z.discriminatedUnion("scope", [
+    z.object({ scope: z.literal("faculty"), facultyCode: code, label: z.string().trim().min(1).max(500) }).strict(),
+    z.object({ scope: z.literal("department"), facultyCode: code, departmentCode: code, label: z.string().trim().min(1).max(500) }).strict(),
+  ])).optional(),
   body: z.object({
     submissionCounts: countCells,
     metricCounts: z.array(z.object({ metricCode: code, cells: countCells }).strict()),
@@ -71,7 +75,10 @@ const aggregateSnapshot = z.object({
 }).strict();
 
 export const reportSnapshot = aggregateSnapshot.extend({ status: z.literal("REQUIRES_DISCLOSURE_REVIEW"), createdAt: date });
-export const releasedReport = aggregateSnapshot.extend({ releasedAt: date });
+export const releasedReport = aggregateSnapshot.extend({
+  releasedAt: date,
+  collection: z.object({ openedOn: calendarDate, closedOn: calendarDate, populationVersion: code }).strict().optional(),
+});
 export const releasedReportIndex = z.array(aggregateSnapshot.pick({ snapshotId: true, reviewRevision: true }).extend({ releasedAt: date }));
 
 export const releaseManifestIndex = z.array(z.object({ id: reportId, expiresAt: date }).strict());

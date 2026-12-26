@@ -160,3 +160,51 @@ describe("RSU report distributions from accepted answers", () => {
     }] })).toThrow("requires one answered single-choice item");
   });
 });
+
+describe("RSU score distributions", () => {
+  const scoredWave = { ...wave, scoreConfiguration: {
+    method: "complete-sum-v1", measure: "Synthetic scale", multiplier: 4,
+    items: ["scale-a", "scale-b"].map((code) => ({ code, options: [{ code: "0", points: 0 }, { code: "1", points: 3 }] })),
+    interpretation: "Fixture interpretation", nextStep: "Fixture next step",
+  } };
+  const scorePolicy = { ...policy, metrics: [], scoreDistribution: {
+    code: "synthetic-score", ranges: [{ minimum: 0, maximum: 11 }, { minimum: 12, maximum: 24 }],
+  } };
+  const lower = [choice("scale-a", "0"), choice("scale-b", "0"), choice("exposure", "yes")];
+  const upper = [choice("scale-a", "1"), choice("scale-b", "1"), choice("exposure", "no")];
+  const incomplete: Answer[] = [choice("scale-a", "1"), { itemCode: "scale-b", response: { status: "prefer_not_to_answer" } }];
+
+  it("counts zero and maximum on the complete scale base and leaves separate items out of scoring", () => {
+    const result = prepareRsuWaveReportCandidate(scoredWave, [
+      ...records(15, lower), ...records(15, upper), ...records(15, incomplete),
+    ], scorePolicy);
+    expect(result.submissionCounts[0].validSubmissions).toBe(45);
+    expect(result.metricCounts[0].cells[0].validSubmissions).toBe(30);
+    expect(result.metricDistributions[0]).toMatchObject({
+      metricCode: "synthetic-score", categoryCodes: ["score-0-to-11", "score-12-to-24"],
+    });
+    expect(result.metricDistributions[0].cells[0]).toEqual({ scope: "rsu", counts: [15, 15] });
+  });
+
+  it("withholds a small score range and also withholds a base that would reveal one incomplete response", () => {
+    const smallRange = prepareRsuWaveReportCandidate(scoredWave, [...records(15, lower), ...records(14, upper)], scorePolicy);
+    expect(smallRange.metricCounts[0].cells[0].validSubmissions).toBe(29);
+    expect(smallRange.metricDistributions[0].cells[0].counts).toBeNull();
+    const smallComplement = prepareRsuWaveReportCandidate(scoredWave,
+      [...records(15, lower), ...records(15, upper), record(incomplete)], scorePolicy);
+    expect(smallComplement.metricCounts[0].cells[0].validSubmissions).toBeNull();
+    expect(smallComplement.metricDistributions[0].cells[0].counts).toBeNull();
+  });
+
+  it("requires the locked scoring configuration and an exact partition of its score range", () => {
+    expect(() => prepareRsuWaveReportCandidate(wave, [], scorePolicy)).toThrow("locked scoring configuration");
+    for (const [maximum, nextMinimum] of [[12, 12], [10, 12]]) {
+      expect(() => prepareRsuWaveReportCandidate(scoredWave, [], { ...scorePolicy, scoreDistribution: {
+        ...scorePolicy.scoreDistribution, ranges: [{ minimum: 0, maximum }, { minimum: nextMinimum, maximum: 24 }],
+      } })).toThrow("must partition the locked score scale");
+    }
+    expect(() => prepareRsuWaveReportCandidate(scoredWave, [], { ...scorePolicy, scoreDistribution: {
+      ...scorePolicy.scoreDistribution, ranges: [{ minimum: 0, maximum: 11 }, { minimum: 12, maximum: 23 }],
+    } })).toThrow("must cover the locked score scale");
+  });
+});

@@ -19,9 +19,21 @@ declare
   v_comparison uuid := gen_random_uuid();
   v_changes_requested uuid := gen_random_uuid();
   v_action uuid := gen_random_uuid();
+  v_programme uuid := gen_random_uuid();
+  v_pending_programme uuid := gen_random_uuid();
+  v_option uuid := gen_random_uuid();
+  v_unrelated_option uuid := gen_random_uuid();
   v_review date := date '2028-06-01';
+  v_today date := (statement_timestamp() at time zone 'Africa/Lagos')::date;
   v_milestones jsonb := '[{"title":"Agree changes","dueOn":"2028-05-14"},{"title":"Review progress","dueOn":"2028-05-30"}]';
   v_signature text := 'private.sweep_save_rsu_action_draft(uuid,uuid,uuid,text,text,uuid,text,bigint,double precision,date,jsonb)';
+  v_scope text := encode(sha256(convert_to('{"scope":"faculty","facultyCode":"example"}'::jsonb::text,'UTF8')),'hex');
+  v_context_body jsonb := '{"submissionCounts":[{"scope":"rsu","validSubmissions":100},
+    {"scope":"faculty","facultyCode":"example","validSubmissions":45},
+    {"scope":"faculty","facultyCode":"withheld","validSubmissions":null}],
+    "metricCounts":[{"metricCode":"workload","cells":[{"scope":"rsu","validSubmissions":60},
+    {"scope":"faculty","facultyCode":"example","validSubmissions":30},
+    {"scope":"faculty","facultyCode":"withheld","validSubmissions":null}]}],"metricDistributions":[]}';
   v_read jsonb;
 begin
   if has_function_privilege('anon', v_signature, 'execute')
@@ -33,10 +45,33 @@ begin
     or has_function_privilege('anon', 'public.sweep_record_rsu_action_delivery(uuid,uuid,text,integer,text,bigint)', 'execute')
     or has_function_privilege('anon', 'public.sweep_rsu_action_workspace_detail(uuid,uuid)', 'execute')
     or has_function_privilege('authenticated', 'private.sweep_comparable_rsu_action_pair(uuid,uuid,uuid,text)', 'execute')
+    or has_function_privilege('authenticated', 'private.sweep_rsu_follow_up_submission_context(jsonb,text,text,bigint,jsonb)', 'execute')
     or has_function_privilege('authenticated', 'private.sweep_decide_rsu_action_follow_up(uuid,uuid,uuid,uuid,text,text)', 'execute')
     or has_function_privilege('anon', 'public.sweep_read_rsu_action_outcome(uuid,uuid)', 'execute')
-    or has_function_privilege('anon', 'public.sweep_submit_rsu_follow_up_review(uuid,uuid,uuid,text,uuid,boolean,text)', 'execute') then
+    or has_function_privilege('anon', 'public.sweep_submit_rsu_follow_up_review(uuid,uuid,uuid,text,uuid,boolean,text)', 'execute')
+    or has_function_privilege('anon', 'public.sweep_read_rsu_follow_up_window(uuid,uuid)', 'execute')
+    or has_function_privilege('anon', 'public.sweep_rsu_programme_context(uuid,uuid,text)', 'execute')
+    or has_function_privilege('anon', 'public.sweep_read_rsu_planning_assistant(uuid,uuid,text,text)', 'execute')
+    or has_function_privilege('service_role', 'public.sweep_read_rsu_planning_assistant(uuid,uuid,text,text)', 'execute')
+    or has_table_privilege('authenticated', 'private.sweep_rsu_action_programmes', 'select')
+    or has_table_privilege('authenticated', 'private.sweep_rsu_follow_up_windows', 'insert')
+    or has_table_privilege('authenticated', 'private.sweep_rsu_follow_up_window_decisions', 'update') then
     raise exception 'Action draft storage or its private transaction is exposed';
+  end if;
+
+  if private.sweep_rsu_follow_up_submission_context(v_context_body, v_scope, 'workload', 30, null)
+      is distinct from '{"submissions":45,"outsideValidBase":15}'::jsonb
+    or private.sweep_rsu_follow_up_submission_context(v_context_body, v_scope, 'workload', 30, '{"minimumValidSubmissions":20}') is not null
+    or private.sweep_rsu_follow_up_submission_context(v_context_body, v_scope, 'different-measure', 30, null) is not null
+    or private.sweep_rsu_follow_up_submission_context(v_context_body, v_scope, 'workload', 31, null) is not null
+    or private.sweep_rsu_follow_up_submission_context(v_context_body, 'old-population-code', 'workload', 30, null) is not null
+    or private.sweep_rsu_follow_up_submission_context(v_context_body,
+      encode(sha256(convert_to('{"scope":"faculty","facultyCode":"withheld"}'::jsonb::text,'UTF8')),'hex'),
+      'workload', 30, null) is not null
+    or private.sweep_rsu_follow_up_submission_context(
+      jsonb_set(v_context_body, '{submissionCounts,1,validSubmissions}', '30'), v_scope, 'workload', 30, null)
+      is distinct from '{"submissions":30,"outsideValidBase":0}'::jsonb then
+    raise exception 'Follow-up context combined scopes, substituted an unreviewed base or revealed a small remainder';
   end if;
 
   insert into auth.users (id, email, email_confirmed_at) values
@@ -176,6 +211,97 @@ begin
     raise exception 'The sponsor could deliver a plan assigned to another owner';
   end if;
 
+  perform set_config('request.jwt.claims', jsonb_build_object('sub', v_planner)::text, true);
+  execute 'set local role authenticated';
+  insert into public.sweep_knowledge_resources (id,tenant_id,approved_by,title,url,excerpt,tags,audience,language_code,
+    jurisdiction_code,review_due_on,programme_measure,programme_responsible_role,programme_requirements,programme_success_criterion)
+  select source.id,v_tenant,v_planner,'Reviewed option','https://example.invalid/workload','Synthetic reviewed option edition.',
+    'programme',array['RSU_PROGRAMME'],'en','NG',current_date+30,source.measure,'Programme coordinator',
+    'Arrange facilitators and accessible rooms','Review the matching measure'
+  from (values (v_option,'workload'), (v_unrelated_option,'unrelated')) as source(id,measure);
+  v_read := public.sweep_rsu_programme_context(v_tenant, v_snapshot, 'workload');
+  if jsonb_array_length(v_read -> 'programmeOptions') is distinct from 1
+    or v_read #>> '{programmeOptions,0,id}' is distinct from v_option::text
+    or public.sweep_rsu_programme_context(v_other_tenant, v_snapshot, 'workload') is not null
+    or public.sweep_rsu_programme_context(v_tenant, v_snapshot, 'withheld') is not null then
+    raise exception 'Programme options were not restricted to the eligible finding and exact measure';
+  end if;
+  v_read := public.sweep_read_rsu_planning_assistant(v_tenant, v_snapshot, 'workload', 'DRAFT');
+  if v_read #>> '{finding,validSubmissions}' is distinct from '30'
+    or v_read #>> '{finding,measureVersion}' is distinct from 'test-measure'
+    or v_read #>> '{options,0,id}' is distinct from v_option::text
+    or jsonb_array_length(v_read -> 'options') is distinct from 1
+    or (v_read -> 'finding') - array['group','measure','measureVersion','unit','baseline','validSubmissions'] is distinct from '{}'::jsonb
+    or public.sweep_read_rsu_planning_assistant(v_tenant, v_snapshot, 'workload', 'CASE_NOTES') is not null
+    or public.sweep_read_rsu_planning_assistant(v_tenant, v_snapshot, 'workload', 'INDIVIDUAL_ANSWERS') is not null
+    or public.sweep_read_rsu_planning_assistant(v_other_tenant, v_snapshot, 'workload', 'DRAFT') is not null
+    or public.sweep_read_rsu_planning_assistant(v_tenant, v_snapshot, 'withheld', 'DRAFT') is not null then
+    raise exception 'Planning assistant returned data beyond its projected finding and exact reviewed option';
+  end if;
+  if public.sweep_save_rsu_programme_draft(v_tenant, v_programme, v_snapshot, 'workload', 'Pilot workload support',
+    v_owner, 'NGN', 22000, 40, v_review, v_milestones, v_unrelated_option, 'Planning team', 'Accessible sessions') is distinct from 'option_unavailable'
+    or public.sweep_save_rsu_programme_draft(v_tenant, v_programme, v_snapshot, 'workload', 'Pilot workload support',
+    v_owner, 'NGN', 22000, 40, v_review, v_milestones, v_option, 'Planning team', 'Accessible sessions') is distinct from 'saved'
+    or public.sweep_save_rsu_programme_draft(v_tenant, v_programme, v_snapshot, 'workload', 'Pilot workload support',
+    v_owner, 'NGN', 22000, 40, v_review, v_milestones, v_option, 'Planning team', 'Accessible sessions') is distinct from 'already_saved'
+    or public.sweep_save_rsu_programme_draft(v_tenant, v_programme, v_snapshot, 'workload', 'Pilot workload support',
+    v_owner, 'NGN', 22000, 40, v_review, v_milestones, v_option, 'Replacement', 'Accessible sessions') is distinct from 'conflict'
+    or public.sweep_save_rsu_programme_draft(v_tenant, v_pending_programme, v_snapshot, 'workload', 'Pilot workload support',
+    v_owner, 'NGN', 22000, 40, v_review, v_milestones, v_option, 'Planning team', 'Accessible sessions') is distinct from 'saved' then
+    raise exception 'Programme draft did not atomically preserve the exact approved option, partners and delivery plan';
+  end if;
+  v_read := public.sweep_rsu_action_workspace_detail(v_tenant, v_programme);
+  if v_read #>> '{programme,partners}' is distinct from 'Planning team'
+    or v_read #>> '{programme,deliveryPlan}' is distinct from 'Accessible sessions'
+    or v_read #>> '{programme,option,url}' is distinct from 'https://example.invalid/workload'
+    or v_read #>> '{plan,finding,measure,version}' is distinct from 'test-measure'
+    or public.sweep_decide_rsu_action_plan(v_tenant, v_programme, 'APPROVE', '') is distinct from 'unavailable' then
+    raise exception 'The exact programme details or sponsor authority were lost';
+  end if;
+  perform set_config('request.jwt.claims', jsonb_build_object('sub', v_owner)::text, true);
+  if public.sweep_rsu_programme_context(v_tenant, v_snapshot, 'workload') is not null
+    or public.sweep_read_rsu_planning_assistant(v_tenant, v_snapshot, 'workload', 'FINDING') is not null
+    or exists (select 1 from public.sweep_knowledge_resources where id = v_option)
+    or public.sweep_record_rsu_action_delivery(v_tenant, v_programme, 'START', null, null, null) is distinct from 'unavailable' then
+    raise exception 'A report reader could select an option or begin unapproved delivery';
+  end if;
+  perform set_config('request.jwt.claims', jsonb_build_object('sub', v_sponsor)::text, true);
+  if public.sweep_decide_rsu_action_plan(v_tenant, v_programme, 'APPROVE', '') is distinct from 'decided' then
+    raise exception 'The sponsor could not approve the exact programme';
+  end if;
+  perform set_config('request.jwt.claims', jsonb_build_object('sub', v_planner)::text, true);
+  update public.sweep_knowledge_resources set is_active = false where id = v_option;
+  if not found or public.sweep_rsu_programme_context(v_tenant, v_snapshot, 'workload') -> 'programmeOptions' is distinct from '[]'::jsonb then
+    raise exception 'A withdrawn option remained available for new draft selection';
+  end if;
+  if public.sweep_read_rsu_planning_assistant(v_tenant, v_snapshot, 'workload', 'DRAFT') is distinct from '{"kind":"NO_SOURCE"}'::jsonb then
+    raise exception 'The planning assistant drafted without an eligible source';
+  end if;
+  perform set_config('request.jwt.claims', jsonb_build_object('sub', v_sponsor)::text, true);
+  begin
+    perform public.sweep_decide_rsu_action_plan(v_tenant, v_pending_programme, 'APPROVE', '');
+    raise exception 'A withdrawn option received a new sponsor approval';
+  exception when sqlstate 'PPR01' then null;
+  end;
+  if public.sweep_decide_rsu_action_plan(v_tenant, v_programme, 'APPROVE', '') is distinct from 'already_decided' then
+    raise exception 'A saved sponsor approval changed after source withdrawal';
+  end if;
+  perform set_config('request.jwt.claims', jsonb_build_object('sub', v_owner)::text, true);
+  begin
+    perform public.sweep_record_rsu_action_delivery(v_tenant, v_programme, 'START', null, null, null);
+    raise exception 'A withdrawn option allowed a new delivery start';
+  exception when sqlstate 'PPR01' then null;
+  end;
+  if public.sweep_rsu_action_workspace_detail(v_tenant, v_programme) #>> '{programme,option,current}' is distinct from 'false' then
+    raise exception 'Source withdrawal removed the original programme record';
+  end if;
+  execute 'reset role';
+  if not exists (select 1 from public.sweep_audit_events where tenant_id = v_tenant and actor_id = v_planner
+    and action = 'RSU_PLANNING_ASSISTANT_READ' and resource_id = v_snapshot::text
+    and details = jsonb_build_object('findingCode','workload','task','DRAFT','sourceIds',jsonb_build_array(v_option),'version','reviewed-planning-v1')) then
+    raise exception 'Planning provenance does not link to the exact finding and reviewed source';
+  end if;
+
   perform set_config('request.jwt.claims', jsonb_build_object('sub', v_owner)::text, true);
   v_read := private.sweep_read_rsu_action_plan(v_tenant, v_action);
   if v_read #>> '{sponsorDecision,decision}' is distinct from 'APPROVE'
@@ -263,6 +389,62 @@ begin
     (v_tenant, v_snapshot, v_privacy), (v_tenant, v_snapshot, v_methods),
     (v_tenant, v_follow_up, v_methods), (v_tenant, v_overlap, v_methods), (v_tenant, v_other_policy, v_methods);
 
+  perform set_config('request.jwt.claims', jsonb_build_object('sub', v_owner)::text, true);
+  update private.sweep_rsu_action_delivery set completed_at=statement_timestamp()
+  where tenant_id=v_tenant and action_id=v_action;
+  if public.sweep_read_rsu_follow_up_window(v_tenant,v_action) ->> 'earliestOpening' is distinct from (v_today+1)::text
+    or public.sweep_propose_rsu_follow_up_window(v_tenant,v_action,0,v_today,v_today+9) is distinct from 'invalid_window' then
+    raise exception 'The follow-up could open on the same Lagos day as action completion';
+  end if;
+  update private.sweep_rsu_action_delivery set completed_at=timestamptz '2020-03-04 00:10+01'
+  where tenant_id=v_tenant and action_id=v_action;
+  if public.sweep_read_rsu_follow_up_window(v_tenant,v_action) ->> 'canPropose' is distinct from 'true'
+    or public.sweep_propose_rsu_follow_up_window(v_tenant,v_action,0,date '2020-03-04',v_today+9) is distinct from 'invalid_window'
+    or public.sweep_propose_rsu_follow_up_window(v_tenant,v_action,0,v_today+4,v_today+9) is distinct from 'saved'
+    or public.sweep_propose_rsu_follow_up_window(v_tenant,v_action,0,v_today+4,v_today+9) is distinct from 'already_saved'
+    or public.sweep_decide_rsu_follow_up_window(v_tenant,v_action,1,'APPROVE') is distinct from 'unavailable' then
+    raise exception 'Follow-up proposal validation, retries or owner permissions failed';
+  end if;
+  perform set_config('request.jwt.claims', jsonb_build_object('sub', v_privacy)::text, true);
+  if public.sweep_decide_rsu_follow_up_window(v_tenant,v_action,1,'APPROVE') is distinct from 'unavailable'
+    or public.sweep_propose_rsu_follow_up_window(v_tenant,v_action,1,v_today+6,v_today+12) is distinct from 'unavailable' then
+    raise exception 'Disclosure-review access granted scheduling authority';
+  end if;
+  perform set_config('request.jwt.claims', jsonb_build_object('sub', v_sponsor)::text, true);
+  if public.sweep_read_rsu_follow_up_window(v_tenant,v_action) ->> 'canDecide' is distinct from 'true'
+    or public.sweep_decide_rsu_follow_up_window(v_tenant,v_action,1,'REQUEST_CHANGES') is distinct from 'decided' then
+    raise exception 'The Vice-Chancellor could not request revised dates';
+  end if;
+  perform set_config('request.jwt.claims', jsonb_build_object('sub', v_planner)::text, true);
+  if public.sweep_propose_rsu_follow_up_window(v_tenant,v_action,1,v_today+6,v_today+12) is distinct from 'saved' then
+    raise exception 'The authorised planner could not revise the dates';
+  end if;
+  perform set_config('request.jwt.claims', jsonb_build_object('sub', v_sponsor)::text, true);
+  if public.sweep_decide_rsu_follow_up_window(v_tenant,v_action,1,'APPROVE') is distinct from 'conflict'
+    or public.sweep_decide_rsu_follow_up_window(v_tenant,v_action,2,'APPROVE') is distinct from 'decided'
+    or public.sweep_decide_rsu_follow_up_window(v_tenant,v_action,2,'APPROVE') is distinct from 'already_decided' then
+    raise exception 'The approval did not bind to the revised dates';
+  end if;
+  perform set_config('request.jwt.claims', jsonb_build_object('sub', v_owner)::text, true);
+  v_read := public.sweep_read_rsu_follow_up_window(v_tenant,v_action);
+  if v_read #>> '{window,decision}' is distinct from 'APPROVE' or v_read ->> 'canPropose' is distinct from 'false'
+    or public.sweep_propose_rsu_follow_up_window(v_tenant,v_action,2,v_today+7,v_today+15) is distinct from 'conflict'
+    or (select count(*) from private.sweep_rsu_follow_up_window_decisions where tenant_id=v_tenant and action_id=v_action) <> 2
+    or (select count(*) from public.sweep_audit_events where tenant_id=v_tenant and resource_id=v_action::text
+      and action in ('RSU_FOLLOW_UP_WINDOW_PROPOSED','RSU_FOLLOW_UP_WINDOW_DECIDED')) <> 4 then
+    raise exception 'The approved dates or history changed across retries';
+  end if;
+  update public.sweep_memberships set is_active=false where tenant_id=v_tenant and user_id=v_sponsor;
+  v_read := public.sweep_read_rsu_follow_up_window(v_tenant,v_action);
+  if v_read #>> '{window,currentDecision}' is distinct from 'false' or v_read ->> 'canPropose' is distinct from 'true' then
+    raise exception 'An inactive sponsor blocked the owner from seeking a current decision';
+  end if;
+  update public.sweep_memberships set is_active=true where tenant_id=v_tenant and user_id=v_sponsor;
+  perform set_config('request.jwt.claims', jsonb_build_object('sub', v_other_user)::text, true);
+  if public.sweep_read_rsu_follow_up_window(v_tenant,v_action) is not null then
+    raise exception 'Follow-up dates crossed an organisation boundary';
+  end if;
+
   perform set_config('request.jwt.claims', jsonb_build_object('sub', v_privacy)::text, true);
   if private.sweep_decide_rsu_action_follow_up(v_tenant, v_comparison, v_action, v_follow_up, 'workload', 'APPROVE') is distinct from 'unavailable' then
     raise exception 'A reviewer with access to only the baseline could approve the comparison';
@@ -313,6 +495,9 @@ begin
   if v_read ->> 'comparisonReviewId' is distinct from v_comparison::text
     or v_read #>> '{baseline,validSubmissions}' is distinct from '30'
     or v_read #>> '{followUp,validSubmissions}' is distinct from '22'
+    or v_read #> '{baseline,submissionContext}' is distinct from 'null'::jsonb
+    or v_read #> '{followUp,submissionContext}' is distinct from 'null'::jsonb
+    or v_read -> 'delivery' is distinct from '{"completedOn":"2020-03-04","recordedMilestones":2}'::jsonb
     or (v_read ->> 'difference')::numeric is distinct from -10::numeric
     or v_read ->> 'targetValue' is distinct from '25'
     or v_read ->> 'unit' is distinct from 'percent'
@@ -364,12 +549,17 @@ begin
   update private.sweep_rsu_report_distributions set manifest_id = v_expired_follow_up_manifest
     where tenant_id = v_tenant and snapshot_id = v_snapshot;
   if private.sweep_read_rsu_action_plan(v_tenant, v_action) is not null
-    or private.sweep_record_rsu_action_delivery(v_tenant, v_action, 'START') is distinct from 'unavailable' then
+    or private.sweep_record_rsu_action_delivery(v_tenant, v_action, 'START') is distinct from 'unavailable'
+    or public.sweep_read_rsu_follow_up_window(v_tenant,v_action) is not null
+    or public.sweep_propose_rsu_follow_up_window(v_tenant,v_action,2,v_today+7,v_today+15) is distinct from 'unavailable' then
     raise exception 'Baseline expiry left owner reads or delivery writes open';
   end if;
   perform set_config('request.jwt.claims', jsonb_build_object('sub', v_planner)::text, true);
   if private.sweep_list_rsu_action_workspace(v_tenant) is distinct from '{"actions":[],"findings":[]}'::jsonb
     or private.sweep_read_rsu_action_plan(v_tenant, v_action) is not null
+    or public.sweep_rsu_action_workspace_detail(v_tenant, v_programme) is not null
+    or public.sweep_rsu_programme_context(v_tenant, v_snapshot, 'workload') is not null
+    or public.sweep_read_rsu_planning_assistant(v_tenant, v_snapshot, 'workload', 'CHECK_ACCESS') is not null
     or private.sweep_rsu_action_draft_context(v_tenant, v_snapshot, 'workload') is not null
     or private.sweep_save_rsu_action_draft(v_tenant, v_action, v_snapshot, 'workload',
       'Review workload', v_planner, 'NGN', 20000, 25, v_review, v_milestones) is distinct from 'unavailable' then

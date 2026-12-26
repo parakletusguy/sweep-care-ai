@@ -75,9 +75,14 @@ export default async function RsuActionWorkspace({ searchParams }: { searchParam
                 {workspace.data.findings.map((item) => (
                   <li key={`${item.snapshotId}/${item.code}`} className="grid gap-y-1 py-3 sm:flex sm:items-center sm:justify-between sm:gap-4">
                     <span className="break-words">{item.group} · {item.measure}</span>
-                    <a className="inline-flex min-h-11 items-center text-teal-800 underline" href={draftPath({ tenant: tenantId.data, snapshot: item.snapshotId, finding: item.code })}>
-                      {t("Plan an action")} <span className="sr-only"> · {item.group} · {item.measure}</span>
-                    </a>
+                    <div className="flex flex-wrap gap-x-4">
+                      <a className="inline-flex min-h-11 items-center font-semibold text-teal-800 underline" href={draftPath({ tenant: tenantId.data, snapshot: item.snapshotId, finding: item.code }, true)}>
+                        {t("Build a Programme")} <span className="sr-only"> · {item.group} · {item.measure}</span>
+                      </a>
+                      <a className="inline-flex min-h-11 items-center text-teal-800 underline" href={draftPath({ tenant: tenantId.data, snapshot: item.snapshotId, finding: item.code })}>
+                        {t("Plan an action")} <span className="sr-only"> · {item.group} · {item.measure}</span>
+                      </a>
+                    </div>
                   </li>
                 ))}
               </ul>

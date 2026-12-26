@@ -1,0 +1,202 @@
+{
+  "status": "pending-institutional-review",
+  "websiteEvidence": "RSU_FACULTY_DEPARTMENT_LIST.md",
+  "proposedClassification": {
+    "facultyPrompt": "Which faculty are you affiliated with for this survey?",
+    "departmentPrompt": "Which department are you affiliated with in that faculty?",
+    "staffCategory": {
+      "prompt": "Which staff category applies to your current appointment?",
+      "academicLabel": "Academic",
+      "nonAcademicLabel": "Non-academic"
+    },
+    "faculties": [
+      {
+        "code": "agriculture",
+        "label": "Agriculture",
+        "departments": [
+          { "code": "agricultural-and-applied-economics", "label": "Agricultural and Applied Economics" },
+          { "code": "agricultural-extension-and-rural-development", "label": "Agricultural Extension and Rural Development" },
+          { "code": "animal-science", "label": "Animal Science" },
+          { "code": "crop-science", "label": "Crop Science" },
+          { "code": "fisheries-and-aquatic-environment", "label": "Fisheries and Aquatic Environment" },
+          { "code": "food-science-and-technology", "label": "Food Science and Technology" },
+          { "code": "forestry-and-environment", "label": "Forestry and Environment" },
+          { "code": "home-science-and-management", "label": "Home Science and Management" },
+          { "code": "soil-science", "label": "Soil Science" }
+        ]
+      },
+      {
+        "code": "basic-medical-sciences",
+        "label": "Basic Medical Sciences",
+        "departments": [
+          { "code": "human-anatomy", "label": "Human Anatomy" },
+          { "code": "human-physiology", "label": "Human Physiology" },
+          { "code": "medical-biochemistry", "label": "Medical Biochemistry" },
+          { "code": "nursing-sciences", "label": "Nursing Sciences" },
+          { "code": "public-health-sciences", "label": "Public Health Sciences" },
+          { "code": "radiography", "label": "Radiography" },
+          { "code": "physiotherapy", "label": "Physiotherapy" },
+          { "code": "medicine-and-surgery", "label": "Medicine and Surgery" }
+        ]
+      },
+      {
+        "code": "basic-clinical-sciences",
+        "label": "Basic Clinical Sciences",
+        "departments": [
+          { "code": "anatomical-pathology", "label": "Anatomical Pathology" },
+          { "code": "chemical-pathology", "label": "Chemical Pathology" },
+          { "code": "haematology-blood-transfusion-and-immunology", "label": "Haematology, Blood Transfusion and Immunology" },
+          { "code": "medical-microbiology-and-parasitology", "label": "Medical Microbiology and Parasitology" },
+          { "code": "pharmacology-and-therapeutics", "label": "Pharmacology and Therapeutics" }
+        ]
+      },
+      {
+        "code": "clinical-sciences",
+        "label": "Clinical Sciences",
+        "departments": [
+          { "code": "obstetrics-and-gynaecology", "label": "Obstetrics and Gynaecology" },
+          { "code": "paediatrics-and-child-health", "label": "Paediatrics and Child Health" },
+          { "code": "internal-medicine", "label": "Internal Medicine" },
+          { "code": "family-medicine", "label": "Family Medicine" },
+          { "code": "surgery", "label": "Surgery" },
+          { "code": "community-medicine", "label": "Community Medicine" }
+        ]
+      },
+      {
+        "code": "engineering",
+        "label": "Engineering",
+        "departments": [
+          { "code": "agricultural-and-environmental-engineering", "label": "Agricultural and Environmental Engineering" },
+          { "code": "chemical-and-petrochemical-engineering", "label": "Chemical and Petrochemical Engineering" },
+          { "code": "civil-engineering", "label": "Civil Engineering" },
+          { "code": "computer-engineering", "label": "Computer Engineering" },
+          { "code": "electrical-and-electronic-engineering", "label": "Electrical and Electronic Engineering" },
+          { "code": "marine-engineering", "label": "Marine Engineering" },
+          { "code": "mechanical-engineering", "label": "Mechanical Engineering" },
+          { "code": "petroleum-engineering", "label": "Petroleum Engineering" }
+        ]
+      },
+      {
+        "code": "education",
+        "label": "Education",
+        "departments": [
+          { "code": "science-education", "label": "Science Education" },
+          { "code": "educational-foundations", "label": "Educational Foundations" },
+          { "code": "educational-management", "label": "Educational Management" },
+          { "code": "library-and-information-science", "label": "Library and Information Science" },
+          { "code": "business-education", "label": "Business Education" },
+          { "code": "industrial-technology-education", "label": "Industrial Technology Education" },
+          { "code": "educational-psychology", "label": "Educational Psychology" },
+          { "code": "guidance-and-counselling", "label": "Guidance and Counselling" },
+          { "code": "agricultural-education", "label": "Agricultural Education" }
+        ]
+      },
+      {
+        "code": "environmental-sciences",
+        "label": "Environmental Sciences",
+        "departments": [
+          { "code": "architecture", "label": "Architecture" },
+          { "code": "estate-management", "label": "Estate Management" },
+          { "code": "environmental-management", "label": "Environmental Management" },
+          { "code": "geography-and-environmental-management", "label": "Geography and Environmental Management" },
+          { "code": "quantity-surveying", "label": "Quantity Surveying" },
+          { "code": "surveying-and-geomatics", "label": "Surveying and Geomatics" },
+          { "code": "urban-and-regional-planning", "label": "Urban and Regional Planning" }
+        ]
+      },
+      {
+        "code": "law",
+        "label": "Law",
+        "departments": [
+          { "code": "commercial-and-industrial-law", "label": "Commercial and Industrial Law" },
+          { "code": "jurisprudence-and-international-law", "label": "Jurisprudence and International Law" },
+          { "code": "private-property-law", "label": "Private Property Law" },
+          { "code": "public-law", "label": "Public Law" }
+        ]
+      },
+      {
+        "code": "science",
+        "label": "Science",
+        "departments": [
+          { "code": "animal-and-environmental-biology", "label": "Animal and Environmental Biology" },
+          { "code": "biochemistry", "label": "Biochemistry" },
+          { "code": "chemistry", "label": "Chemistry" },
+          { "code": "computer-science", "label": "Computer Science" },
+          { "code": "geology", "label": "Geology" },
+          { "code": "maritime-science", "label": "Maritime Science" },
+          { "code": "mathematics", "label": "Mathematics" },
+          { "code": "microbiology", "label": "Microbiology" },
+          { "code": "physics", "label": "Physics" },
+          { "code": "plant-science-and-biotechnology", "label": "Plant Science and Biotechnology" }
+        ]
+      },
+      {
+        "code": "administration-and-management",
+        "label": "Administration and Management",
+        "departments": [
+          { "code": "accounting", "label": "Accounting" },
+          { "code": "finance", "label": "Finance" },
+          { "code": "business-administration", "label": "Business Administration" },
+          { "code": "employment-relations-and-human-resource-management", "label": "Employment Relations and Human Resource Management" },
+          { "code": "office-and-information-management", "label": "Office and Information Management" },
+          { "code": "marketing", "label": "Marketing" },
+          { "code": "supply-chain-management", "label": "Supply Chain Management" }
+        ]
+      },
+      {
+        "code": "communication-and-media-studies",
+        "label": "Communication and Media Studies",
+        "departments": [
+          { "code": "cinematography-and-broadcasting", "label": "Cinematography and Broadcasting" },
+          { "code": "development-communication-studies", "label": "Development Communication Studies" },
+          { "code": "journalism-and-print-technology", "label": "Journalism and Print Technology" },
+          { "code": "public-relations-and-advertising", "label": "Public Relations and Advertising" }
+        ]
+      },
+      {
+        "code": "humanities",
+        "label": "Humanities",
+        "departments": [
+          { "code": "english-and-literary-studies", "label": "English and Literary Studies" },
+          { "code": "history-and-international-diplomacy", "label": "History and International Diplomacy" },
+          { "code": "modern-languages-french", "label": "Modern Languages (French)" },
+          { "code": "philosophy", "label": "Philosophy" },
+          { "code": "religious-and-cultural-studies", "label": "Religious and Cultural Studies" },
+          { "code": "theatre-and-film-studies", "label": "Theatre and Film Studies" }
+        ]
+      },
+      {
+        "code": "social-sciences",
+        "label": "Social Sciences",
+        "departments": [
+          { "code": "economics", "label": "Economics" },
+          { "code": "political-science", "label": "Political Science" },
+          { "code": "psychology", "label": "Psychology" },
+          { "code": "social-work", "label": "Social Work" },
+          { "code": "sociology", "label": "Sociology" }
+        ]
+      },
+      {
+        "code": "medical-laboratory-science",
+        "label": "Medical Laboratory Science",
+        "departments": [
+          { "code": "clinical-chemistry", "label": "Clinical Chemistry" },
+          { "code": "haematology-and-blood-transfusion-science", "label": "Haematology and Blood Transfusion Science" },
+          { "code": "histopathology-and-cytology", "label": "Histopathology and Cytology" },
+          { "code": "medical-microbiology", "label": "Medical Microbiology" }
+        ]
+      },
+      {
+        "code": "entrepreneurial-studies",
+        "label": "Entrepreneurial Studies",
+        "departments": [
+          { "code": "agricultural-entrepreneurship", "label": "Agricultural Entrepreneurship" },
+          { "code": "chemical-production-and-biotechnology-entrepreneurship", "label": "Chemical Production and Biotechnology Entrepreneurship" },
+          { "code": "corporate-entrepreneurship", "label": "Corporate Entrepreneurship" },
+          { "code": "information-and-communication-technology-entrepreneurship", "label": "Information and Communication Technology Entrepreneurship" },
+          { "code": "technology-entrepreneurship", "label": "Technology Entrepreneurship" }
+        ]
+      }
+    ]
+  }
+}
