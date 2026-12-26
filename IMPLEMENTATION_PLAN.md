@@ -70,7 +70,8 @@ Check an item when its evidence is verified. Items marked **In progress** are un
 - [x] Record the RSU Medical Centre and the Guidance and Counselling Unit as the first support directory candidates to verify. [Directory review](./docs/RSU_SUPPORT_DIRECTORY_REVIEW.md)
 - [ ] **RSU decision** Verify the candidates' adult staff eligibility, contact routes, hours, after-hours instructions and accessibility, then approve the exact public listings. [Directory review](./docs/RSU_SUPPORT_DIRECTORY_REVIEW.md)
 - [x] Prepare three cited starter Guide drafts. Verify in the isolated app that a draft appears in search only after approval, links to the original source, and is omitted from new searches after withdrawal. [Starter source review](./docs/RSU_PILOT_PHASE0.md#starter-wellbeing-guide-source-review) · [Browser verification](https://github.com/parakletusguy/sweep-care-ai/actions/runs/46908299820)
-- [ ] **RSU decision** Confirm the Guide content owner, approve exact starter answers and review dates, and supply the staff policies and service wording for institutional questions. Then add approved entries and verify them on the intended host.
+- [x] Record the RSU wellbeing or safeguarding lead as accountable for the participant Wellbeing Guide. Relevant policy and service owners verify local instructions before publication. [Guide ownership and review](./docs/RSU_PILOT_PHASE0.md#starter-wellbeing-guide-source-review)
+- [ ] **RSU decision** Name the appointed Guide owner, approve exact starter answers and review dates, and verify the local staff policy and service instructions. Then add approved entries and verify them on the intended host. [Guide ownership and review](./docs/RSU_PILOT_PHASE0.md#starter-wellbeing-guide-source-review)
 
 ### Phase 3 · Protected reporting and action planning
 

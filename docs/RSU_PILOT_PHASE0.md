@@ -372,7 +372,9 @@ The Senate disclosure reviewer sees the overall-only preview after closure. A qu
 
 ### Starter Wellbeing Guide source review
 
-The RSU pilot draft links to three editable starter drafts in **Approved resources**. They are intended for adult staff and propose English text and global applicability. A reviewer checks the cited edition, wording, audience, permission to share and referral instructions before setting the review date and approving an entry. The existing form records the approving account, approval time and review deadline. Keep the named content owner and source edition in the RSU review record.
+The RSU wellbeing or safeguarding lead is accountable for the participant Wellbeing Guide. The lead approves exact starter answers and sets review dates. The relevant RSU policy and service owners verify local instructions before publication. Record the named lead and each verified local source in the RSU review record.
+
+The RSU pilot draft links to three editable starter drafts in **Approved resources**. They are intended for adult staff and propose English text and global applicability. Review the cited edition, wording, audience, permission to share and referral instructions before approval. The form records the approving account, approval time and review deadline.
 
 | Draft | Source checked on 2 December 2026 | Review scope |
 | --- | --- | --- |
