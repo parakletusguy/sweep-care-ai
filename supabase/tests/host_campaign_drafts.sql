@@ -1,5 +1,9 @@
 begin;
 
+-- PostgreSQL 17 gives the migration role ADMIN but no SET permission on a role it creates.
+-- Enable role switching for this fixture transaction only.
+grant sweep_survey_intake to current_user with set true;
+
 insert into auth.users(id,email) values
   ('361c4c43-464a-4b61-a317-be85eafa2c01','host-draft-author@example.invalid'),
   ('361c4c43-464a-4b61-a317-be85eafa2c02','host-draft-admin@example.invalid'),

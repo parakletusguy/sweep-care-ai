@@ -1,5 +1,7 @@
 begin;
 
+grant sweep_survey_retention, sweep_survey_intake to current_user with set true;
+
 insert into auth.users(id,email) values
   ('7c091600-1e72-4db1-a5bc-7caa1fad3301','retention-owner@example.invalid');
 insert into public.sweep_tenants(id,slug,name,sector) values

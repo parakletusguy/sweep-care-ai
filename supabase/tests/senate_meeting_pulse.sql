@@ -1,5 +1,7 @@
 begin;
 
+grant sweep_senate_pulse_intake, sweep_rsu_aggregate_retention to current_user with set true;
+
 do $$
 declare
   v_tenant uuid := gen_random_uuid(); v_other uuid := gen_random_uuid();

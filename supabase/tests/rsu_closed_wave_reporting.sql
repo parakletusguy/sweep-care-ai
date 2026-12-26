@@ -1,5 +1,7 @@
 begin;
 
+grant sweep_rsu_reporting_worker, sweep_rsu_manifest_preparer to current_user with set true;
+
 insert into auth.users(id,email) values ('58d8f6d2-c2c6-44e1-a115-4cf05840a101','closed-wave-fixture@example.invalid');
 insert into public.sweep_tenants(id,slug,name,sector) values
   ('58d8f6d2-c2c6-44e1-a115-4cf05840a111','closed-wave-fixture','Closed wave fixture','training'),
