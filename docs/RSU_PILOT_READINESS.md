@@ -130,6 +130,8 @@ Set `SWEEP_RSU_MANIFEST_DATABASE_URL` on the authorised operations host and pass
 node scripts/prepare-rsu-release-manifest.mjs TENANT_UUID MANIFEST_UUID
 ```
 
+For the first wave, list only the Vice-Chancellor and named RSU leaders responsible for acting on the findings. The privacy lead and the appointed methods reviewer approve the exact report and recipient list before the Vice-Chancellor authorizes release. Recipients view approved group results in the workspace. Keep aggregate report downloads disabled throughout the first wave and verify that the released view offers no download.
+
 Approved readers see the collection dates and population version from the exact released manifest. The report explains that accepted submissions can include repeat attempts, each measure has its own valid base, and unique staff coverage awaits an approved denominator and method. Chromium verified the context for approved readers and access denial for an outsider and after expiry. The report page offered no download. [Released report projection](../supabase/migrations/20261206133000_rsu_released_collection_context.sql) · [Distribution checks](../supabase/tests/rsu_report_distribution.sql)
 
 The reviewer and reader tables use faculty and department names from the approved questionnaire version bound to the collection. This applies only to rows already present in the protected report, including rows whose values are withheld. Older reports use the group codes when the application cannot resolve the approved names. [Report label projection](../supabase/migrations/20261206140000_rsu_report_group_labels.sql) · [Closed-wave checks](../supabase/tests/rsu_closed_wave_reporting.sql)

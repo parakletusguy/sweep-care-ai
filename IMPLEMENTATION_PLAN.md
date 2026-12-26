@@ -26,7 +26,7 @@ Check an item when its evidence is verified. Items marked **In progress** are un
 - [ ] **RSU decision** Approve the exact English WHO-5 wording, rights and attribution, scoring and missingness rules, and feedback. Approve the separate workplace stressor questions.
 - [x] Prepare 30 workplace stressor topics for review and verify conditional impact, separate valid submission bases and disclosure for small groups with synthetic data. [Stressor review draft](./docs/RSU_PILOT_PHASE0.md#workplace-stressor-review-draft)
 - [x] Add marking-duty branching to the English workplace draft and include the exact wording, options and reporting bases in the restricted launch worksheet. Verify both branches, removal of hidden answers, and download access with synthetic data. [Stressor review draft](./docs/RSU_PILOT_PHASE0.md#workplace-stressor-review-draft) · [Browser evidence](./docs/RSU_PILOT_READINESS.md#full-local-supabase-rehearsal)
-- [ ] **RSU decision** Approve the proposed host boundary and privacy notice. Confirm telemetry and backup retention, deletion evidence, and the authorized report audience. [Hosting metadata review](./docs/RSU_PILOT_READINESS.md#hosting-metadata-review-for-the-shared-link)
+- [ ] **RSU decision** Approve the proposed host boundary and final privacy notice. Confirm telemetry and backup retention and deletion evidence. [Hosting metadata review](./docs/RSU_PILOT_READINESS.md#hosting-metadata-review-for-the-shared-link)
 
 ### Phase 1 · Anonymous campaign and assessment
 
@@ -74,6 +74,7 @@ Check an item when its evidence is verified. Items marked **In progress** are un
 
 ### Phase 3 · Protected reporting and action planning
 
+- [x] Record the approved first-wave report audience policy. Limit workspace access to the Vice-Chancellor and named RSU leaders responsible for acting on findings. Keep aggregate report downloads disabled throughout the first wave. [Report approval policy](./docs/RSU_PILOT_PHASE0.md#approved-build-settings)
 - [x] Build a programme from an eligible released finding. Verify the reviewed source, partners, delivery plan, budget, milestones, Vice-Chancellor approval, follow-up dates and the dual-reviewed outcome in isolated PostgreSQL and Chromium. [Programme Builder checks](./docs/RSU_PILOT_PHASE0.md#programme-builder-from-a-released-finding)
 - [x] Generate the leadership brief, donor brief, implementation plan and participant **You said, we did** summary. Rehearse exact-copy disclosure decisions, access for approved recipients, download and withdrawal with synthetic data in Chromium and isolated PostgreSQL. [Programme summary verification](./docs/RSU_PILOT_READINESS.md#programme-summary-release)
 - [ ] Approve the RSU programme options, exact recipient lists, disclosure rules and distribution channels. Verify the programme workflow and recipient exports on the intended host.
