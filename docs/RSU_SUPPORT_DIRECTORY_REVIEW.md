@@ -1,11 +1,11 @@
 # RSU pilot support directory review
 
-Source check completed 1 December 2026. These services are candidates for the directory chosen in D-05 and D-09. RSU's service owners still need to confirm current contact routes and operating details and approve the exact public listings.
+The RSU Medical Centre and the Guidance and Counselling Unit are approved as the first candidates to verify for D-05 and D-09. The initial source check was completed on 1 December 2026. Ask each service owner to confirm adult staff eligibility, contact routes, hours, after-hours instructions and accessibility. RSU approval of the exact public listings is pending. Staff will contact the listed services directly.
 
 | Candidate | What the official page establishes | What RSU needs to confirm |
 | --- | --- | --- |
 | RSU Medical Centre, Health Services Department | The department describes its work as providing healthcare for university staff, families and students. [RSU Medical Centre](https://www.rsu.edu.ng/medical-centre/) | Which adult staff groups and campuses the listing covers, appointment or walk-in process, service hours and after-hours route, costs, available languages, accessibility and a service contact approved for public display. |
-| RSU Guidance and Counselling Unit | The unit describes support for staff as part of its remit. The page focuses on campus counselling and includes historical material without a dated booking schedule. [RSU Guidance and Counselling Unit](https://www.rsu.edu.ng/guidiance-and-counselling-unit/) | Whether adult staff can currently book directly, where and how to book, coverage across campuses, hours and expected response, costs, accessibility, languages and a service contact approved for public display. |
+| RSU Guidance and Counselling Unit | The unit describes support for staff as part of its remit. The page focuses on campus counselling and includes historical material without a dated booking schedule. [RSU Guidance and Counselling Unit](https://www.rsu.edu.ng/guidiance-and-counselling-unit/) | Whether adult staff can currently book directly, where and how to book, coverage across campuses, hours, after-hours instructions and expected response, costs, accessibility, languages and a service contact approved for public display. |
 
 ## Review record for each listing
 
