@@ -26,6 +26,10 @@ After the institutional decisions are recorded and the appointed approver approv
 
 The isolated PostgreSQL rehearsal rejected a wrong closing day, a different notice, missing eligibility wording and an excessive retention date. It accepted the matching clearance and rejected a second institutional review copy as a substitute for reporting. In Chromium the appointed approver could see the linked revision before publishing the synthetic survey. The public survey carried no clearance revision. [Database checks](../supabase/tests/host_campaign_drafts.sql) · [Browser scenario](../tests/e2e/workflows.spec.ts)
 
+## Approved hosted rehearsal
+
+Use the protected `sweep-rsu-survey-rehearsal` Vercel project and a separate Supabase database with synthetic accounts and responses only. Verify the project, deployment protection and database target before applying migrations or provisioning a test login. Keep the production deployment and live intake configuration outside this rehearsal. Record the rehearsal build, migration inventory and evidence for cookie isolation, submissions, retention and closure. The live RSU pilot remains closed until the Vice-Chancellor signs the readiness record and authorizes opening.
+
 ## Isolated rehearsal
 
 Use synthetic users and responses in an isolated environment. Record the candidate commit, who ran each check, the outcome and the evidence link. Keep any screenshots or logs free of credentials and actual participant information.
