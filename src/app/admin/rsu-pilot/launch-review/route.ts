@@ -6,14 +6,23 @@ import { readCurrentPublicDirectory } from "../public-directory";
 import { readSavedRsuReviewCopy } from "../saved-review-copy";
 
 const reviewSections = [
-  ["Institutional sponsor and release operator", "Confirm eligible adult staff, dates and the distribution channel. Name the operator and record the Vice-Chancellor's appointment of both instrument reviewers. See D-02, D-10 and D-12."],
-  ["Privacy and security owners", "Confirm the notice, distinct survey hostname, cookie and telemetry findings, backup and deletion evidence, and report audience. See D-01, D-04, D-05, D-07, D-10 and D-11."],
+  ["Institutional sponsor and Registry release operator", "Record the named Registry delegate, both questionnaire reviewer appointments, the exact collection dates and the invitation channel. The delegate coordinates the rehearsal and arranges invitations after authorization. See D-02, D-10 and D-12."],
+  ["RSU privacy or data protection lead", "Record the Vice-Chancellor's designated reviewer, final notice wording and approved survey-only hostname. Attach RSU IT and security evidence on cookie isolation, provider logs, backups and deletion. Review the first report's disclosure rules with the methods reviewer. See D-01, D-04, D-07 and D-10."],
   ["Qualified instrument reviewer", "Review the exact official English WHO-5 edition, wording, use rights, attribution, scoring and participant feedback. Record the approved questionnaire and scoring versions. See D-04 and D-06."],
-  ["Research methods reviewer", "Approve the separate workplace questions, branches and reporting bases. Review the faculty and department mapping, staff categories, disclosure minimum and missingness. Record a coverage decision under D-08. See D-03, D-06 and D-07."],
-  ["Support and safeguarding leads", "Approve the exact public listings, staff eligibility, service hours, access routes and coverage during the collection window. See D-05 and D-09."],
+  ["Research methods reviewer", "Assess the proposal to score only five valid WHO-5 answers, including zero. Review disclosure for incomplete submissions and assess valid workplace answers under their own reporting bases. Confirm the Registry-verified unit mapping and disclosure rules. Record unique staff coverage as unavailable unless the denominator and method are approved under D-08. See D-03, D-06 and D-07."],
+  ["Support and safeguarding leads", "Verify the RSU Medical Centre and Guidance and Counselling Unit first. Record the approved public listings, contact and after-hours routes, hours, eligibility and accessibility. Record the named Wellbeing Guide owner, approved starter answers and verified local instructions. See D-05 and D-09."],
   ["Engineering and operations", "Record candidate build, migrations, isolated and host rehearsal results, monitoring, pause and recovery evidence."],
-  ["Vice-Chancellor publication decision", "Record publication approval for this revision and the release candidate after the required reviews."],
+  ["Vice-Chancellor publication decision", "Record the signed readiness record and authorization to open this campaign revision after the required reviews and intended-host rehearsal. Keep the pilot closed until both are recorded."],
 ] as const;
+
+const approvedPlanningRules = [
+  "Approved planning rules",
+  "  Invite adults currently employed directly by RSU in academic or non-academic roles, including full-time, part-time and fixed-term appointments.",
+  "  The first wave excludes students, retirees without a current appointment and workers employed by outside agencies.",
+  "  Use the primary assignment and the Registry-verified mapping, including the Central or non-faculty unit option. Ask academic or non-academic status separately.",
+  "  Open on the first Monday after Vice-Chancellor sign-off and a successful rehearsal on the intended host. Use 14 calendar days in West Africa Time through the second Sunday and send one general midpoint reminder.",
+  "  Check that the saved dates and eligibility wording match these rules before invitations.",
+].join("\n");
 
 function savedText(text: string) {
   return (text.trim() ? text : "Missing from this saved revision.")
@@ -90,11 +99,12 @@ export async function GET(request: Request) {
     `Campaign description\n${savedText(copy.description)}`,
     `Proposed collection window\n  ${window}`,
     `Who can take part?\n${savedText(copy.eligibility_text)}`,
+    approvedPlanningRules,
     `Draft privacy notice\n${savedText(copy.privacy_notice)}`,
     `Public support directory\n  ${directoryText}`,
     "Release candidate\n  Commit and migration range  ____________________\n  Environment and host  ____________________\n  Instrument, notice and report policy versions  ____________________\n  Directory and retention evidence references  ____________________",
     "Instrument registration evidence\n  WHO/UCN/MSD/MHE/2024.1 official English edition  https://www.who.int/publications/m/item/who-ucn-msd-mhe-2024.01\n  Use rights and attribution decision reference  ____________________\n  Saved host draft and revision  ____________________\n  Assessment version, tool approval and registered digest  ____________________\n  Read-only registration check evidence  ____________________",
-    "Proposed reporting and retention\n  Faculty with department detail and a separate academic and non-academic view. A minimum of 15 valid submissions applies per subgroup and measure.\n  Report submissions. Unique staff coverage requires an approved denominator and a method that accounts for repeat attempts.\n  Up to 90 days for raw responses after closure and 12 months for approved aggregates. Record the exact deletion dates and backup expiry.\n  Approved reporting population and policy version  ____________________\n  Approved raw and aggregate deletion dates and evidence  ____________________",
+    "Proposed reporting and retention\n  Faculty with department detail and a separate academic and non-academic view. A minimum of 15 valid submissions applies per subgroup and measure.\n  Report submissions. Unique staff coverage requires an approved denominator and a method that accounts for repeat attempts.\n  The Vice-Chancellor and named RSU leaders responsible for acting on findings may view approved first-wave group results after release approval. Keep aggregate report downloads disabled throughout the first wave.\n  Up to 90 days for raw responses after closure and 12 months for approved aggregates. Record the exact deletion dates and backup expiry.\n  Approved reporting population and policy version  ____________________\n  Approved raw and aggregate deletion dates and evidence  ____________________",
     ...reviewers,
     stressorReviewSection(),
   ].join("\n\n");
