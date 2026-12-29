@@ -1,5 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { intakeDatabaseConfig } from "@/lib/rsu-pilot/intake-database.mjs";
+import { isRehearsalTarget } from "../scripts/check-rsu-survey-intake.mjs";
 
 describe("survey intake database transport", () => {
   it.each(["", "?sslmode=disable", "?ssl=no-verify", "?sslmode=require&uselibpqcompat=true"])(
@@ -32,5 +33,35 @@ describe("survey intake database transport", () => {
   it.each([undefined, "https://intake:secret@example.invalid/postgres", "postgres://localhost/postgres",
     "postgres://intake:secret@localhost:65536/postgres"])("rejects an incomplete or invalid database URL", (url) => {
     expect(intakeDatabaseConfig(url, undefined)).toBeNull();
+  });
+});
+
+describe("Supabase rehearsal target verification", () => {
+  const rehearsalRef = "abcdefghijklmnopqrst";
+  const productionRef = "uvwxyzabcdefghijklmn";
+  const apiUrl = `https://${rehearsalRef}.supabase.co`;
+  const configFor = (authority: string) => intakeDatabaseConfig(`postgres://${authority}/postgres`, undefined);
+  const target = { apiUrl, rehearsalRef, productionRef };
+
+  it.each([
+    `intake:fixture@db.${rehearsalRef}.supabase.co`,
+    `intake.${rehearsalRef}:fixture@aws-0-eu-west-1.pooler.supabase.com:6543`,
+  ])("accepts a scoped connection to the rehearsal project", (authority) => {
+    expect(isRehearsalTarget({ ...target, config: configFor(authority) })).toBe(true);
+  });
+
+  it.each([
+    `intake:fixture@db.${productionRef}.supabase.co`,
+    `intake.${productionRef}:fixture@aws-0-eu-west-1.pooler.supabase.com`,
+    `intake.${rehearsalRef}:fixture@aws-0-eu-west-1.pooler.supabase.com.example.invalid`,
+    "intake:fixture@127.0.0.1:54322",
+  ])("rejects a connection outside the rehearsal project", (authority) => {
+    expect(isRehearsalTarget({ ...target, config: configFor(authority) })).toBe(false);
+  });
+
+  it("rejects mismatched API configuration or the production project as the rehearsal", () => {
+    const config = configFor(`intake:fixture@db.${rehearsalRef}.supabase.co`);
+    expect(isRehearsalTarget({ ...target, config, apiUrl: `https://${productionRef}.supabase.co` })).toBe(false);
+    expect(isRehearsalTarget({ ...target, config, productionRef: rehearsalRef })).toBe(false);
   });
 });

@@ -30,6 +30,12 @@ The isolated PostgreSQL rehearsal rejected a wrong closing day, a different noti
 
 Use the protected `sweep-rsu-survey-rehearsal` Vercel project and a separate Supabase database with synthetic accounts and responses only. Verify the project, deployment protection and database target before applying migrations or provisioning a test login. Keep the production deployment and live intake configuration outside this rehearsal. Record the rehearsal build, migration inventory and evidence for cookie isolation, submissions, retention and closure. The live RSU pilot remains closed until the Vice-Chancellor signs the readiness record and authorizes opening.
 
+Before seeding fixtures, run the read-only intake preflight with the rehearsal deployment's `NEXT_PUBLIC_SUPABASE_URL`, `SWEEP_ANONYMOUS_DATABASE_URL` and `SWEEP_ANONYMOUS_DATABASE_CA` if needed. Supply the two project references from the approved rollout record. The preflight checks the API and direct or shared-pooler database target before connecting, then verifies the scoped login and denied privileges.
+
+```text
+node scripts/check-rsu-survey-intake.mjs --rehearsal-project REHEARSAL_REF --production-project PRODUCTION_REF
+```
+
 ## Isolated rehearsal
 
 Use synthetic users and responses in an isolated environment. Record the candidate commit, who ran each check, the outcome and the evidence link. Keep any screenshots or logs free of credentials and actual participant information.

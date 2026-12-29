@@ -1,4 +1,5 @@
 import { pathToFileURL } from "node:url";
+import { parseArgs } from "node:util";
 import pg from "pg";
 import { intakeDatabaseConfig } from "../src/lib/rsu-pilot/intake-database.mjs";
 
@@ -68,10 +69,36 @@ export async function checkSurveyIntake(connection) {
   return { passed, ...evidence };
 }
 
+export function isRehearsalTarget({ config, apiUrl, rehearsalRef, productionRef }) {
+  const projectRef = /^[a-z0-9]{20}$/;
+  if (!projectRef.test(rehearsalRef ?? "") || !projectRef.test(productionRef ?? "") || rehearsalRef === productionRef
+    || !config?.ssl?.rejectUnauthorized) return false;
+
+  const api = URL.parse(apiUrl ?? "");
+  if (api?.href !== `https://${rehearsalRef}.supabase.co/`) return false;
+
+  // Supabase's shared pooler uses the role suffix to select the project.
+  if (/^aws-\d+-[a-z0-9-]+\.pooler\.supabase\.com$/.test(config.host)) {
+    return [5432, 6543].includes(config.port) && config.user.endsWith(`.${rehearsalRef}`);
+  }
+  return config.host === `db.${rehearsalRef}.supabase.co`
+    && [5432, 6543].includes(config.port) && !config.user.includes(".");
+}
+
 if (process.argv[1] && import.meta.url === pathToFileURL(process.argv[1]).href) {
   const config = intakeDatabaseConfig(process.env.SWEEP_ANONYMOUS_DATABASE_URL, process.env.SWEEP_ANONYMOUS_DATABASE_CA);
-  if (!config || process.argv.length !== 2) {
-    console.error("Set a valid SWEEP_ANONYMOUS_DATABASE_URL for the dedicated intake login. This command takes no arguments.");
+  const options = { "rehearsal-project": { type: "string" }, "production-project": { type: "string" } };
+  let values;
+  try { ({ values } = parseArgs({ options })); } catch { /* Report usage without echoing inputs. */ }
+  const rehearsal = process.argv.length > 2;
+  if (!config || !values) {
+    console.error("Set SWEEP_ANONYMOUS_DATABASE_URL for the dedicated intake login. For rehearsal, pass --rehearsal-project REF --production-project REF.");
+    process.exitCode = 2;
+  } else if (rehearsal && !isRehearsalTarget({
+    config, apiUrl: process.env.NEXT_PUBLIC_SUPABASE_URL,
+    rehearsalRef: values["rehearsal-project"], productionRef: values["production-project"],
+  })) {
+    console.error("Rehearsal target mismatch. The Supabase API URL and intake connection must both point to the approved rehearsal project, distinct from production.");
     process.exitCode = 2;
   } else {
     const connection = new pg.Client({ ...config, connectionTimeoutMillis: 5000, query_timeout: 10000 });
@@ -80,7 +107,9 @@ if (process.argv[1] && import.meta.url === pathToFileURL(process.argv[1]).href) 
       await connection.query("begin read only");
       const evidence = await checkSurveyIntake(connection);
       await connection.query("rollback");
-      console.log(JSON.stringify({ ...evidence, verified_client_tls: Boolean(config.ssl) }, null, 2));
+      console.log(JSON.stringify({ ...evidence, verified_client_tls: Boolean(config.ssl),
+        ...(rehearsal && { verified_rehearsal_target: true }),
+      }, null, 2));
       if (!evidence.passed) process.exitCode = 1;
     } catch {
       console.error("The intake login could not be verified. Check the approved target, connection and migration version.");
