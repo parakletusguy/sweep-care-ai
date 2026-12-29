@@ -1,4 +1,5 @@
 import { pathToFileURL } from "node:url";
+import { randomUUID } from "node:crypto";
 
 const assessmentEntry = "/wellbeing-check/join";
 const blockedSurveyPaths = ["/login", "/admin", "/api/assistant"];
@@ -28,20 +29,26 @@ function redirectsTo(response, origin, expected) {
     && URL.parse(location, origin)?.href === expected;
 }
 
-export async function checkSurveyHost({ workspace, survey, mode }) {
+/** @param {{ workspace: string, survey: string, mode: string, rehearsalAccess?: string }} input */
+export async function checkSurveyHost({ workspace, survey, mode, rehearsalAccess }) {
   const workspaceOrigin = httpsOrigin(workspace);
   const surveyOrigin = httpsOrigin(survey);
   if (new URL(workspaceOrigin).hostname === new URL(surveyOrigin).hostname) {
     throw new Error("Use separate hostnames for the workspace and survey.");
   }
-  if (mode !== "protected-preview" && mode !== "survey-only") {
-    throw new Error("Choose protected-preview or survey-only.");
+  if (!["protected-preview", "survey-only", "protected-rehearsal"].includes(mode)) {
+    throw new Error("Choose protected-preview, survey-only or protected-rehearsal.");
+  }
+  const rehearsal = mode === "protected-rehearsal";
+  if (rehearsal && (!rehearsalAccess?.trim()
+    || !/^sweep-rsu-survey-rehearsal-[a-z0-9-]+\.vercel\.app$/.test(new URL(surveyOrigin).hostname))) {
+    throw new Error("Use the issued Vercel rehearsal hostname and set VERCEL_AUTOMATION_BYPASS_SECRET for that project.");
   }
 
-  const check = async (label, origin, pathname, verify, method = "HEAD") => {
+  const check = async (label, origin, pathname, verify, options = {}) => {
     try {
       const response = await fetch(new URL(pathname, origin), {
-        method, credentials: "omit", redirect: "manual", cache: "no-store", signal: AbortSignal.timeout(15_000),
+        method: "HEAD", ...options, credentials: "omit", redirect: "manual", cache: "no-store", signal: AbortSignal.timeout(15_000),
       });
       const passed = Boolean(await verify(response));
       // Do not print header values, response bodies, or redirect URLs.
@@ -51,38 +58,54 @@ export async function checkSurveyHost({ workspace, survey, mode }) {
     }
   };
 
+  const protectionCheck = (pathname) => check("Vercel sign-in boundary", surveyOrigin, pathname, ({ status, headers }) => {
+    const login = URL.parse(headers.get("location") ?? "", surveyOrigin);
+    return [302, 303, 307, 308].includes(status) && login?.origin === "https://vercel.com"
+      && login.pathname === "/sso-api" && hasDirective(headers, "cache-control", "no-store");
+  });
+  const surveyCheck = (label, pathname, verify, options = {}) => check(label, surveyOrigin, pathname, verify, {
+    ...options,
+    ...(rehearsal && { headers: { ...options.headers, "x-vercel-protection-bypass": rehearsalAccess } }),
+  });
+  const surveyOnlyChecks = () => [
+    surveyCheck("Survey root routes to code entry", "/", (response) =>
+      redirectsTo(response, surveyOrigin, surveyOrigin + assessmentEntry) && anonymousHeaders(response.headers)),
+    surveyCheck("Survey assessment entry", assessmentEntry, ({ status, headers }) => status === 200 && anonymousHeaders(headers)),
+    surveyCheck("Survey crawler rules", "/robots.txt", async (response) =>
+      response.status === 200 && anonymousHeaders(response.headers)
+      && /^User-agent: \*\r?\nDisallow: \/\s*$/i.test(await response.text()), { method: "GET" }),
+    ...blockedSurveyPaths.map((pathname) => surveyCheck(`Survey ${pathname} blocked`, pathname,
+      ({ status, headers }) => status === 404 && anonymousHeaders(headers))),
+  ];
+
+  if (rehearsal) {
+    const protection = await protectionCheck(assessmentEntry);
+    if (!protection.passed) return [protection];
+
+    const unavailable = await surveyCheck("Unknown rehearsal invitation rejects submission", `/wellbeing-check/take/${randomUUID()}/submission`,
+      async (response) => response.status === 404 && anonymousHeaders(response.headers)
+        && (await response.json()).error === "campaign_unavailable",
+      { method: "POST", headers: { "content-type": "application/json" }, body: "{}" });
+    return [protection, ...await Promise.all(surveyOnlyChecks()), unavailable];
+  }
+
   const workspaceChecks = [
     check("Workspace homepage", workspaceOrigin, "/", ({ status }) => status === 200),
     check("Workspace assessment entry blocked", workspaceOrigin, assessmentEntry, ({ status, headers }) =>
       status === 404 && !headers.has("set-cookie") && hasDirective(headers, "cache-control", "no-store")),
   ];
-  const surveyChecks = mode === "protected-preview" ? [
-    check("Vercel sign-in boundary", surveyOrigin, "/api/rehearsal", ({ status, headers }) => {
-      const login = URL.parse(headers.get("location") ?? "", surveyOrigin);
-      return [302, 303, 307, 308].includes(status) && login?.origin === "https://vercel.com"
-        && login.pathname === "/sso-api" && hasDirective(headers, "cache-control", "no-store");
-    }),
-  ] : [
-    check("Survey root routes to code entry", surveyOrigin, "/", (response) =>
-      redirectsTo(response, surveyOrigin, surveyOrigin + assessmentEntry) && anonymousHeaders(response.headers)),
-    check("Survey assessment entry", surveyOrigin, assessmentEntry, ({ status, headers }) => status === 200 && anonymousHeaders(headers)),
-    check("Survey crawler rules", surveyOrigin, "/robots.txt", async (response) =>
-      response.status === 200 && anonymousHeaders(response.headers)
-      && /^User-agent: \*\r?\nDisallow: \/\s*$/i.test(await response.text()), "GET"),
-    ...blockedSurveyPaths.map((pathname) => check(`Survey ${pathname} blocked`, surveyOrigin, pathname,
-      ({ status, headers }) => status === 404 && anonymousHeaders(headers))),
-  ];
+  const surveyChecks = mode === "protected-preview" ? [protectionCheck("/api/rehearsal")] : surveyOnlyChecks();
   return Promise.all([...workspaceChecks, ...surveyChecks]);
 }
 
 if (process.argv[1] && import.meta.url === pathToFileURL(process.argv[1]).href) {
   const [, , mode, workspace, survey, ...extra] = process.argv;
   if (!mode || !workspace || !survey || extra.length) {
-    console.error("Usage: node scripts/check-rsu-survey-host.mjs <protected-preview|survey-only> <workspace-origin> <survey-origin>");
+    console.error("Usage: node scripts/check-rsu-survey-host.mjs <protected-preview|survey-only|protected-rehearsal> <workspace-origin> <survey-origin>");
     process.exitCode = 2;
   } else {
     try {
-      const results = await checkSurveyHost({ mode, workspace, survey });
+      const results = await checkSurveyHost({ mode, workspace, survey, rehearsalAccess: process.env.VERCEL_AUTOMATION_BYPASS_SECRET });
       for (const { label, status, setsCookie, passed } of results) {
         console.log(`${passed ? "PASS" : "FAIL"} ${label} · HTTP ${status ?? "unavailable"} · Set-Cookie ${setsCookie === null ? "unknown" : setsCookie ? "present" : "absent"}`);
       }

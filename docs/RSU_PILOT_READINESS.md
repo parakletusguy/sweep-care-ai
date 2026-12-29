@@ -36,6 +36,12 @@ Before seeding fixtures, run the read-only intake preflight with the rehearsal d
 node scripts/check-rsu-survey-intake.mjs --rehearsal-project REHEARSAL_REF --production-project PRODUCTION_REF
 ```
 
+After connecting the rehearsal deployment, set `VERCEL_AUTOMATION_BYPASS_SECRET` locally to the protection credential for that Vercel project and run the hosted probe against its issued `vercel.app` deployment URL. The probe checks signed-out protection before sending the credential, verifies the survey-only routes and headers, and checks that intake rejects a generated unknown invitation without writing a submission. The hosted probe sends no requests to the workspace URL.
+
+```text
+node scripts/check-rsu-survey-host.mjs protected-rehearsal WORKSPACE_ORIGIN REHEARSAL_DEPLOYMENT_ORIGIN
+```
+
 ## Isolated rehearsal
 
 Use synthetic users and responses in an isolated environment. Record the candidate commit, who ran each check, the outcome and the evidence link. Keep any screenshots or logs free of credentials and actual participant information.

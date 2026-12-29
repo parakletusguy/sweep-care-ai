@@ -61,4 +61,49 @@ describe("RSU host smoke check", () => {
     await expect(checkSurveyHost({ workspace, survey: "https://token@survey.example.invalid", mode: "survey-only" })).rejects.toThrow("no path, credentials");
     expect(fetchMock).not.toHaveBeenCalled();
   });
+
+  const rehearsal = "https://sweep-rsu-survey-rehearsal-build-team.vercel.app";
+  const rehearsalAccess = "synthetic-access-key";
+
+  it("checks Vercel protection before testing app routes and the configured intake", async () => {
+    const fetchMock = vi.fn((url: URL, options: RequestInit) => {
+      const headers = new Headers(options.headers);
+      expect(url.origin).toBe(rehearsal);
+      expect(options).toMatchObject({ credentials: "omit", redirect: "manual" });
+      if (!headers.has("x-vercel-protection-bypass")) {
+        expect(url.pathname).toBe(assessmentEntry);
+        return new Response(null, { status: 302, headers: { ...surveyHeaders, location: "https://vercel.com/sso-api" } });
+      }
+      expect(headers.get("x-vercel-protection-bypass")).toBe(rehearsalAccess);
+      if (options.method === "POST") {
+        expect(url.pathname).toMatch(/^\/wellbeing-check\/take\/[a-f0-9-]{36}\/submission$/);
+        expect(options.body).toBe("{}");
+        return Response.json({ error: "campaign_unavailable" }, { status: 404, headers: surveyHeaders });
+      }
+      switch (url.pathname) {
+        case "/": return new Response(null, { status: 307, headers: { ...surveyHeaders, location: assessmentEntry } });
+        case assessmentEntry: return new Response(null, { status: 200, headers: surveyHeaders });
+        case "/robots.txt": return new Response("User-agent: *\nDisallow: /\n", { headers: surveyHeaders });
+        default: return new Response(null, { status: 404, headers: surveyHeaders });
+      }
+    });
+    vi.stubGlobal("fetch", fetchMock);
+
+    const results = await checkSurveyHost({ workspace, survey: rehearsal, mode: "protected-rehearsal", rehearsalAccess });
+    expect(results).toHaveLength(8);
+    expect(results.every(({ passed }) => passed)).toBe(true);
+    expect(JSON.stringify(results)).not.toContain(rehearsalAccess);
+    expect(fetchMock.mock.calls.filter(([, options]) => !new Headers(options.headers).has("x-vercel-protection-bypass"))).toHaveLength(1);
+  });
+
+  it("stops before sending the rehearsal credential if the site is public", async () => {
+    const fetchMock = vi.fn(() => new Response(null, { status: 200, headers: surveyHeaders }));
+    vi.stubGlobal("fetch", fetchMock);
+
+    const results = await checkSurveyHost({ workspace, survey: rehearsal, mode: "protected-rehearsal", rehearsalAccess });
+    expect(results).toEqual([{ label: "Vercel sign-in boundary", status: 200, setsCookie: false, passed: false }]);
+    expect(fetchMock).toHaveBeenCalledTimes(1);
+    await expect(checkSurveyHost({ workspace, survey, mode: "protected-rehearsal", rehearsalAccess })).rejects.toThrow("issued Vercel rehearsal hostname");
+    expect(fetchMock).toHaveBeenCalledTimes(1);
+  });
 });
