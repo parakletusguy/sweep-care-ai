@@ -30,6 +30,12 @@ The isolated PostgreSQL rehearsal rejected a wrong closing day, a different noti
 
 Use the protected `sweep-rsu-survey-rehearsal` Vercel project and a separate Supabase database with synthetic accounts and responses only. Verify the project, deployment protection and database target before applying migrations or provisioning a test login. Keep the production deployment and live intake configuration outside this rehearsal. Record the rehearsal build, migration inventory and evidence for cookie isolation, submissions, retention and closure. The live RSU pilot remains closed until the Vice-Chancellor signs the readiness record and authorizes opening.
 
+From the verified checkout, run the read-only migration inventory with the rehearsal `NEXT_PUBLIC_SUPABASE_URL` and `SWEEP_RSU_REHEARSAL_DATABASE_URL`. Keep the administrative URL on the operator's machine. An empty project should report every migration as `pending`. If a partially migrated project reports `drift`, reconcile the unexpected or out-of-order versions before applying anything. Run `supabase db push --dry-run` with the explicit rehearsal database URL and compare the list before applying the reviewed migrations to that same target. Rerun the inventory and confirm `current` before running the scoped intake and fixture checks. [Supabase migration command](https://supabase.com/docs/reference/cli/supabase-db-push)
+
+```text
+node scripts/check-rsu-rehearsal-migrations.mjs --rehearsal-project REHEARSAL_REF --production-project PRODUCTION_REF
+```
+
 Before seeding fixtures, run the read-only intake preflight with the rehearsal deployment's `NEXT_PUBLIC_SUPABASE_URL`, `SWEEP_ANONYMOUS_DATABASE_URL` and `SWEEP_ANONYMOUS_DATABASE_CA` if needed. Supply the two project references from the approved rollout record. The preflight checks the API and direct or shared-pooler database target before connecting, then verifies the scoped login and denied privileges.
 
 ```text
