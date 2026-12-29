@@ -36,11 +36,15 @@ Before seeding fixtures, run the read-only intake preflight with the rehearsal d
 node scripts/check-rsu-survey-intake.mjs --rehearsal-project REHEARSAL_REF --production-project PRODUCTION_REF
 ```
 
-After connecting the rehearsal deployment, set `VERCEL_AUTOMATION_BYPASS_SECRET` locally to the protection credential for that Vercel project and run the hosted probe against its issued `vercel.app` deployment URL. The probe checks signed-out protection before sending the credential, verifies the survey-only routes and headers, and checks that intake rejects a generated unknown invitation without writing a submission. The hosted probe sends no requests to the workspace URL.
+Use two protected preview deployments in the rehearsal project. The workspace handles synthetic staff sign-in and campaign administration. The survey deployment handles anonymous intake. Both use the same isolated Supabase API URL and publishable key. Set `NEXT_PUBLIC_APP_URL` to the rehearsal workspace origin and `SWEEP_SURVEY_ORIGIN` to the rehearsal survey origin on both deployments. Set `SWEEP_SURVEY_ONLY=1` and supply the scoped intake login and receipt keys on the survey deployment only. Use distinct preview hostnames and verify protection on both before creating synthetic accounts. Keep the administrative database credentials outside both deployments. [Vercel deployment protection](https://vercel.com/docs/deployment-protection)
+
+After connecting both rehearsal deployments, set `VERCEL_AUTOMATION_BYPASS_SECRET` locally to the credential for the rehearsal project and run the hosted probe against the two issued `vercel.app` preview URLs. The probe checks signed-out protection on both before sending the credential. It checks that the workspace denies anonymous assessment entry, the survey denies staff routes, and intake rejects a generated unknown invitation without writing a submission.
 
 ```text
-node scripts/check-rsu-survey-host.mjs protected-rehearsal WORKSPACE_ORIGIN REHEARSAL_DEPLOYMENT_ORIGIN
+node scripts/check-rsu-survey-host.mjs protected-rehearsal REHEARSAL_WORKSPACE_ORIGIN REHEARSAL_SURVEY_ORIGIN
 ```
+
+After the preflights pass, follow the host-to-participant scenario from the local browser suite on the protected deployment pair. Use separate synthetic author, directory reviewer, publication approver and guest sessions. Rehearse the approval, shared invitation, questionnaire branches and submission retry, then verify closure from an open guest tab and from the original invitation. Record the rehearsal evidence in the release worksheet. [Host-to-participant browser scenario](../tests/e2e/workflows.spec.ts)
 
 ## Isolated rehearsal
 
